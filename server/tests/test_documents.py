@@ -425,3 +425,13 @@ async def test_a_record_that_cannot_be_removed_keeps_its_files(client, test_db, 
     assert await test_db.generations.find_one({"_id": ObjectId(gid)}) is not None
     assert await _exists(gid, "docx") and await _exists(gid, "pdf")
     assert "Couldn't remove the record of failed document" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_document_generation_records_one_metric(client, test_db):
+    _override_workspace(12)
+    assert (await client.post(DOC_URL, json=_BRIEF)).status_code == 200
+    docs = await test_db.generation_metrics.find({}, {"_id": 0}).to_list(None)
+    assert len(docs) == 1
+    assert docs[0]["kind"] == "document" and docs[0]["result"] == "complete"
+    assert docs[0]["cost_micros"] == 8_000  # two model calls
