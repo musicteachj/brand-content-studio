@@ -21,6 +21,14 @@ From one brief it produces:
 Retrieval is the differentiator: generic generation is prompt → response, while on-brand generation needs the
 brand corpus pulled in at query time. Every generation shows exactly which brand chunks it used.
 
+**How retrieval works:** pinned plus semantic. The brand's voice guide and content pillars are always included,
+because a brand's fundamentals shouldn't depend on a similarity score. Then a dense vector search (OpenAI
+embeddings in Chroma, scoped to the workspace) adds the 6 chunks closest to the brief, usually past posts and
+reference sections. There is no keyword (BM25) leg: each brand's corpus is small and curated, and the briefs are
+written in prose, so dense search alone finds the right material. A retrieval eval
+(`server/tests/test_eval.py`) checks which chunks a set of briefs pulls in; CI runs it on a stand-in store, and it
+measures real recall when pointed at real embeddings. The **Retrieved context** panel marks each chunk as pinned or semantic, with its score.
+
 > **Status:** `1.0.0` is live on AWS (ECS on EC2 behind an Application Load Balancer and AWS WAF), deployed
 > from `main` by an approval-gated CI job with smoke checks. All six build phases, a security audit, an October
 > QA pass, and the demo-readiness work (private visitor sessions, an AI spend ledger, a self-healing seed, health
