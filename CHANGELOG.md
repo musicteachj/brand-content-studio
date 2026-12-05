@@ -25,6 +25,10 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-05: fixes from the 1.2.0 release review
+
+The minor findings from the 1.2.0 release review (none blocked that release), and the decisions log without em dashes. PRs #104 and #105.
+
 ### Fixed: from the 1.2.0 release review
 
 - **Metrics never hold up a stream:** the final `[DONE]` frame waits at most 2 seconds for the metrics insert; past that the stream stops waiting and logs it (the insert may still land). The page says that "ended early" covers a server restart as well as a visitor leaving, and that costs are the Claude calls (the brief's embedding isn't counted).
