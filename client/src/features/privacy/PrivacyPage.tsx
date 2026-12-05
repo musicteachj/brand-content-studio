@@ -43,6 +43,15 @@ export function PrivacyPage() {
             Retention: removed from the app after 24 hours; backups up to 7 days; server logs
             (including IP addresses) 14 days.
           </p>
+          <p className="mt-4 leading-relaxed text-foreground">
+            Each live generation also leaves one anonymous record (its type, outcome, timings, and
+            model cost, with nothing about who asked or what they asked for), kept for 30 days and
+            shown only in aggregate on the{" "}
+            <Link to="/metrics" className="underline underline-offset-4">
+              live AI metrics
+            </Link>{" "}
+            page.
+          </p>
         </section>
 
         <section aria-labelledby="processors" className="mt-10 border-t border-border pt-8">

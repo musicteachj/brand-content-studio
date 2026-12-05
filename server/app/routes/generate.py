@@ -15,6 +15,7 @@ that yields `{"text"|"error"|"meta": ...}` dicts.
 NOTE: no `from __future__ import annotations` here: it turns route annotations
 into ForwardRefs that FastAPI can't resolve through slowapi's @limiter.limit
 wrapper (bodies would 422). Keep annotations concrete in rate-limited routes."""
+import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
@@ -45,6 +46,7 @@ from app.services.ai_service import (
     parse_post,
     text_line,
 )
+from app.services.generation_metrics import GenerationTracker
 from app.services.scope_guard import screen_off_brief
 from app.utils.dependencies import (
     ensure_ready_corpus,
@@ -72,6 +74,7 @@ async def generate_text(
     current_user: UserInDB = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
+    started = time.monotonic()
     ensure_ready_corpus(workspace)
     namespace, _, voice_summary, exemplar_guidance = build_brand_context(workspace)
     result = await retrieve_context_or_409(
@@ -126,7 +129,8 @@ async def generate_text(
         finally:
             await action.finalize()
 
-    return sse_response(produce(), context=_STREAM_CONTEXT, on_close=action.finalize)
+    tracker = GenerationTracker(db=db, kind="text", action=action, started=started)
+    return sse_response(tracker.track(produce()), context=_STREAM_CONTEXT, on_close=tracker.on_close)
 
 
 @router.post("/card")
@@ -142,6 +146,7 @@ async def generate_card(
     """Stream card copy for the live typing effect, then resolve the structured
     fields + image keywords via a structured-output call (ARCHITECTURE gotcha #8).
     Frame shapes mirror /text: `{text}` deltas → terminal `{meta}` → `[DONE]`."""
+    started = time.monotonic()
     ensure_ready_corpus(workspace)
     namespace, _, voice_summary, exemplar_guidance = build_brand_context(workspace)
     template_id = payload.template_id.value
@@ -223,7 +228,8 @@ async def generate_card(
         finally:
             await action.finalize()
 
-    return sse_response(produce(), context=_STREAM_CONTEXT, on_close=action.finalize)
+    tracker = GenerationTracker(db=db, kind="card", action=action, started=started)
+    return sse_response(tracker.track(produce()), context=_STREAM_CONTEXT, on_close=tracker.on_close)
 
 
 @router.post("/post")
@@ -240,6 +246,7 @@ async def generate_post(
     live typing effect, then distill the matching card from that caption via a
     structured-output call. One brief, one retrieval → caption + card. Frame shapes
     mirror /text and /card: `{text}` deltas → terminal `{meta}` → `[DONE]`."""
+    started = time.monotonic()
     ensure_ready_corpus(workspace)
     namespace, _, voice_summary, exemplar_guidance = build_brand_context(workspace)
     template_id = payload.template_id.value
@@ -324,4 +331,5 @@ async def generate_post(
         finally:
             await action.finalize()
 
-    return sse_response(produce(), context=_STREAM_CONTEXT, on_close=action.finalize)
+    tracker = GenerationTracker(db=db, kind="post_pack", action=action, started=started)
+    return sse_response(tracker.track(produce()), context=_STREAM_CONTEXT, on_close=tracker.on_close)

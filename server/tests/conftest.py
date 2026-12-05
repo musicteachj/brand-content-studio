@@ -73,6 +73,7 @@ TEST_COLLECTIONS = (
     "ai_spend_calls",
     "ai_spend_visitors",
     "demo_sessions",
+    "generation_metrics",
 )
 
 

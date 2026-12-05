@@ -90,4 +90,9 @@ async def ensure_indexes() -> None:
     # the job removes a session's work and spend with it.
     await database.demo_sessions.create_index("expires_at")
     await ensure_ledger_indexes(database)
+    # Anonymous generation metrics expire after 30 days (a TTL index). Imported here: the
+    # metrics service pulls in the model-call modules, which this module must not.
+    from app.services.generation_metrics import ensure_metrics_indexes
+
+    await ensure_metrics_indexes(database)
     logging.info("Mongo indexes ensured")

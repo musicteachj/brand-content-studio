@@ -70,6 +70,9 @@ Screenshots use the "Verdure Materials" demo brand and a made-up user.
   in the seeded Verdure workspace. It lasts 24 hours, each visitor sees only their own History plus four
   read-only ready-made examples (open to everyone at `/examples`, no live AI needed), and live generation is
   paced by an AI dollar budget, so when it is used up the studio points at the examples instead.
+- **Live AI metrics** at `/metrics`, public: 30 days of time to first text, total time, model cost per
+  generation, and refusal rate, overall and by type. Each generation leaves one anonymous record (no brief, no
+  session), and only aggregates are ever served.
 - Desktop-first: the minimum supported width is 1024 px; below that the sidebar collapses to icons.
 
 ## Security and AI safety
