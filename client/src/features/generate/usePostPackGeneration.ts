@@ -39,7 +39,7 @@ const initialStream = (templateId: CardTemplate): StreamState => ({
 
 /** Drives the "LinkedIn Post" objective: streams the caption live and captures the
  *  distilled card fields/keywords (shared streaming machine), and manages parallel
- *  image selection (shared with the card hook — ARCH-04, which gives post-pack a
+ *  image selection (shared with the card hook, ARCH-04, which gives post-pack a
  *  working `clearImage`). The image PATCHes onto the generation's nested card. */
 export function usePostPackGeneration(workspaceId: string | null) {
   const { state, setState, generate, stop, abort } = useStreamedGeneration<
@@ -76,7 +76,7 @@ export function usePostPackGeneration(workspaceId: string | null) {
     reset: resetImage,
   } = useCardImageSelection(workspaceId, state.generationId);
 
-  /** Load a persisted post_pack (re-opened from History) into a "done" state — no
+  /** Load a persisted post_pack (re-opened from History) into a "done" state, no
    *  model call. The card lives under `output.card`; image bytes are re-fetched. */
   const loadGeneration = useCallback(
     async (gen: Generation) => {

@@ -1,4 +1,4 @@
-"""Phase 6 PR-A — end-to-end tenancy: owner A's token cannot read owner B's
+"""Phase 6 PR-A: end-to-end tenancy: owner A's token cannot read owner B's
 workspace data. Complements the unit-level test_query_is_workspace_scoped."""
 import pytest
 import pytest_asyncio

@@ -21,7 +21,7 @@ export function useUnsplashSearch(query: string, page = 1) {
 }
 
 /** Fire Unsplash's download-tracking endpoint on selection (license requirement).
- *  Best-effort — never blocks selection. */
+ *  Best-effort: never blocks selection. */
 export async function trackUnsplashDownload(downloadLocation: string): Promise<void> {
   if (!downloadLocation) return;
   try {
@@ -42,7 +42,7 @@ export async function uploadImage(workspaceId: string, file: File): Promise<Imag
 }
 
 /** Fetch image bytes as a data URL. Uploaded-image URLs are same-origin and
- *  auth-gated, so a bare <img src> (which can't carry the JWT) 401s — fetch with
+ *  auth-gated, so a bare <img src> (which can't carry the JWT) 401s; fetch with
  *  the bearer token. A data URL works everywhere the card is rendered: the DOM
  *  live preview, the Satori locked preview, and the resvg PNG export (Satori/resvg
  *  can't resolve a blob: or cross-origin URL during rasterization). Remote

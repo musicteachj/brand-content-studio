@@ -12,7 +12,7 @@ from app.services.ai_pricing import is_priced
 
 # The shipped placeholder. Signing with it in production would let anyone forge a
 # token for any user_id, so a production boot that still has it must fail closed.
-DEFAULT_JWT_SECRET = "CHANGE-THIS-IN-PRODUCTION"  # noqa: S105 — placeholder; rejected in prod below
+DEFAULT_JWT_SECRET = "CHANGE-THIS-IN-PRODUCTION"  # noqa: S105 (placeholder; rejected in prod below)
 MIN_JWT_SECRET_LEN = 32
 
 # Cloudflare Turnstile's documented test values (developers.cloudflare.com/turnstile/
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
 
     # Seeded demo user ("Explore as demo")
     demo_email: str = "demo@folio.studio"
-    demo_password: str = "demo-folio-2026"  # noqa: S105 — public demo credential, not a secret
+    demo_password: str = "demo-folio-2026"  # noqa: S105 (public demo credential, not a secret)
     demo_full_name: str = "Demo User"
     # Run the self-healing demo seed (seed/seed_demo.py) at startup: build the demo on a
     # fresh database and repair whatever is missing on a seeded one. No paid calls.
@@ -81,13 +81,13 @@ class Settings(BaseSettings):
     # after a regression without a code change), "off" sends neither.
     csp_mode: Literal["enforce", "report-only", "off"] = "enforce"
 
-    # Per-IP rate limits (slowapi syntax) — env-tunable (SEC-02).
+    # Per-IP rate limits (slowapi syntax): env-tunable (SEC-02).
     rate_limit_auth: str = "10/minute"
     rate_limit_generate: str = "30/minute"
     # Unsplash search and download tracking (the API key's hourly quota is shared by all).
     rate_limit_unsplash: str = "20/minute"
 
-    # AI — generation (Anthropic)
+    # AI: generation (Anthropic)
     anthropic_api_key: SecretStr = SecretStr("")
     ai_model: str = "claude-sonnet-5-5"
     # How much the model thinks before it writes (DECISIONS #40). "low" is the
@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     ai_daily_floor_usd: Decimal = Decimal("0.50")
     ai_visitor_budget_usd: Decimal = Decimal("0.15")
 
-    # AI — embeddings (OpenAI)
+    # AI: embeddings (OpenAI)
     openai_api_key: SecretStr = SecretStr("")
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536
@@ -123,10 +123,10 @@ class Settings(BaseSettings):
     storage_local_dir: str = "./storage"
     s3_bucket: str = ""
 
-    # Documents (Phase 2) — optional brand-font TTFs for exact PDF font embedding.
+    # Documents (Phase 2): optional brand-font TTFs for exact PDF font embedding.
     # Drop `<font-slug>.ttf` files here (e.g. dm-serif-display.ttf) to embed real
     # brand fonts in generated PDFs; missing fonts fall back to a serif/sans base
-    # font. No runtime network fetch — keeps the request path SSRF-free.
+    # font. No runtime network fetch: keeps the request path SSRF-free.
     brand_fonts_dir: str = str(Path(__file__).resolve().parent / "assets" / "fonts")
 
     # Images

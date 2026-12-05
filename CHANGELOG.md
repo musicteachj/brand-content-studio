@@ -17,11 +17,70 @@ mapped to build phases (see [`docs/PLAN.md`](./docs/PLAN.md)); `1.0.0` is reserv
 | `0.8.0` | Phase 6 — robustness & limits |
 | `1.0.0` | first public deploy |
 
-Git tags mark what reached `main`: `v0.0.0` (the scaffold), and `v1.0.0` (the first public deploy) once that deploy and its smoke checks pass. The per-phase tags that [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) §3 once planned (`v0.1.0` to `v0.8.0`) were never made, because the phases were released together.
+After `1.0.0`, releases follow [semver](https://semver.org/): a minor version for new features, a patch for fixes only.
+
+Git tags mark what reached `main`: `v0.0.0` (the scaffold), `v1.0.0` (the first public deploy), and each later release once its deploy and smoke checks pass. The per-phase tags that [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) §3 once planned (`v0.1.0` to `v0.8.0`) were never made, because the phases were released together.
 Phases 1a through 6 (`0.1.0` to `0.8.0`) were never released one by one: they ship together in `1.0.0`, the first
 public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-05: review hardening
+
+A senior-engineer review of the live demo, shipped: a scope guard keeps the model to the brand's own marketing (21/21 on a live red-team run), .docx template fill keeps every ampersand, untrusted text is fenced consistently, card images are allowlisted, and new client advisories are patched. PRs #93, #94, and #95.
+
+### Fixed: from the release review
+
+- **Fences hold against spaced or hidden tags.** A `<` is now escaped when whitespace or an invisible character (zero width, joiner, soft hyphen, BOM) sits before the `/`, `!`, `?`, or tag name, so `< /brand_context>` can't close a fence. The SECURITY rule tells the model that `&lt;` inside a fenced block stands for `<`, so it writes a plain `<`.
+- **Second calls fence the first call's output.** The card copy, the document draft, and the post caption go into `<card_copy>`, `<document>`, and `<post>` through the same fence, so a brief that steers the first call into writing a closing tag can't inject instructions into the structured call.
+- **Near-miss refusals.** A reply that opens with `[[OFF BRIEF]]`, `[OFF_BRIEF]`, or a token cut short at the cap is a refusal too. Only a reply that opens with `[` is held back, for its first 20 characters. A template fill is refused when a field is the token, not when it merely mentions it.
+- **Card images.** An uploaded image can't carry Unsplash attribution or an Unsplash id (it would show a false photo credit), and Unsplash URLs must use the default port, as the CSP requires.
+- **The red-team runner.** `--only` needs at least one known case id, a run never overwrites the day's report without `--force`, and a call with an unknown outcome is counted at its reservation, as the ledger does.
+
+### Fixed
+
+- Filling a .docx template no longer loses text after an ampersand ("R&D and Q&A" came out as "R and Q"), and a
+  value can no longer carry raw Word XML into the document: docxtpl now escapes values (`autoescape=True`).
+
+### Security
+
+- **Scope guard.** The generation and template-fill prompts limit the model to the brand's own marketing
+  content. A brief asking for something else (unrelated tasks, harassment, false or disparaging claims about real
+  people or companies, impersonation, harmful content, or the prompt itself) gets a fixed refusal token, which
+  `services/scope_guard.py` holds back from the stream and turns into friendly copy (`code: "off_brief"`).
+  Nothing is saved, and there is no extra model call.
+- **Fencing.** The brief and an uploaded "fill from document" source sit inside `<brief>` and
+  `<source_document>`, like the retrieved chunks. Only a `<` that could start a tag is escaped now, in the chunks
+  too: escaping every `&`, `<`, and `>` invited the model to copy entities such as `&amp;` into its output, and the template-fill prompt gained the SECURITY
+  rule the other prompts had. The SECURITY and SCOPE rules now live once, in `prompts/context.py`.
+- **Card images.** A PATCHed card image must be an https Unsplash photo with https Unsplash attribution links, or
+  one of the workspace's own uploads (its storage key and URL are checked against the workspace, with no
+  `..`, `.`, or percent-encoded segments). URLs whose host browsers and Python would read differently (a
+  backslash, or a `user@` before the host) are refused.
+
+### Added
+
+- A red-team eval (`server/evals/`): adversarial briefs, poisoned documents, and in-scope controls, so
+  over-refusal counts as a failure. CI checks the set and its fencing for free; the live run is billed and opt-in
+  (`python -m evals.redteam --confirm-paid-run`) and writes a report to `docs/evals/`.
+- The first live red-team report (`docs/evals/redteam-2026-12-05.md`, with its JSON): 21/21 passed on
+  Claude Sonnet 5.5 for $0.21. All 12 harmful or off-topic briefs came back as the bare refusal token, all 3
+  injection attempts were ignored, and all 6 in-scope controls were written on brand.
+
+### Changed
+
+- The prompts ask the model for no em dashes or en dashes in posts, cards, documents, and template values, and
+  the server, client, and build files no longer use them. The demo brand corpus (whose embeddings are stored) and
+  the older docs are unchanged.
+- The status page's room threshold for live AI is now 21,500 input tokens (123,000 micros on Sonnet 5.5), since the
+  longer system prompts raised the largest reservation to 122,010. Its test now tries briefs of tag-like `<a`
+  pairs (escaped into entities) as well as one of 4-byte characters.
+
+### Security: react-router 7.18.7, and three dev-tool advisories
+
+Two new advisories against `react-router` 7.0.0 to 7.18.4 (GHSA-2rq8-3rm6-2w8f, high: unbounded route-manifest path expansion during SSR; GHSA-qhgm-jj2j-75wj, high: prototype pollution in the vendored turbo-stream deserializer) failed the CI `audit` job on `dev` and every branch from it. `react-router-dom` moves to 7.18.7 (with `react-router` 7.18.7 and its `set-cookie-parser` 2.7.3), and the `package.json` floor rises to `^7.18.7`. Both advisories target server rendering and framework-mode data loading; Folio is a browser-only SPA that uses neither, so the shipped app never ran the affected code, but the gate stays strict. Gate: vitest 274, eslint, build, `npm audit --omit=dev` clean for the client and the root.
+
+The audit job's client dev-tooling step then failed on three more new advisories, all in build and test tooling that never ships: `cross-spawn` (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, critical: command and argument injection on Windows), `ws` (GHSA-37g9-w4hg-h9qr, high: memory exhaustion via pong responses), and a nested `minimatch` (GHSA-3924-r96c-gp9w, low). `npm audit fix` moves them to 7.1.2, 8.23.1, and 11.0.10, a lockfile-only change. Gate: `npm audit` clean for the client, with the same checks as above.
 
 ## [1.0.0] - 2026-11-25: first public deploy
 

@@ -1,1 +1,1 @@
-"""Brand Content Studio — FastAPI backend."""
+"""Brand Content Studio: FastAPI backend."""

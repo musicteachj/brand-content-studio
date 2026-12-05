@@ -69,7 +69,7 @@ export function CardMode() {
 
   // Once a card generated from a preset lands, seed its accent (a dirty edit the
   // user can Save). Keyed by generationId (not consumed), so a later Regenerate
-  // re-applies the preset's accent to the fresh card — but only once per card, so
+  // re-applies the preset's accent to the fresh card, but only once per card, so
   // the user's own accent edits within a card aren't clobbered.
   useEffect(() => {
     if (

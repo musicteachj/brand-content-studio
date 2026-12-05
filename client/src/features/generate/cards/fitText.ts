@@ -1,7 +1,7 @@
 // Deterministic text-fit for the card headline. Satori does not auto-shrink
 // overflowing text and the card is a fixed 1080×1350 box with `overflow: hidden`,
 // so a long edited headline (or copy written for one layout, swapped into a
-// tighter one — Phase 1.5) would clip. This estimates the rendered height
+// tighter one: Phase 1.5) would clip. This estimates the rendered height
 // geometrically and steps the font size down until it fits.
 //
 // It is a pure function of the text + box, so the live DOM preview, the locked
@@ -11,7 +11,7 @@
 
 export interface FitSpec {
   text: string;
-  /** Starting (largest) font size in px — the design size for the layout. */
+  /** Starting (largest) font size in px: the design size for the layout. */
   max: number;
   /** Smallest font size we'll shrink to before accepting clipping. */
   min: number;
@@ -38,7 +38,7 @@ export function fitTextSize(spec: FitSpec): number {
     const charWidth = size * avgAdvance;
     const charsPerLine = Math.max(1, Math.floor(boxWidth / charWidth));
     // A single word can't break, so it forces a minimum line count too.
-    if (longestWord > charsPerLine) continue; // too wide at this size — keep shrinking
+    if (longestWord > charsPerLine) continue; // too wide at this size, keep shrinking
     const lines = Math.ceil(trimmed.length / charsPerLine);
     const height = lines * lineHeight * size;
     if (height <= boxHeight) return size;

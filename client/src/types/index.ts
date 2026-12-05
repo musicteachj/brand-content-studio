@@ -1,4 +1,4 @@
-// Shared API contract types — mirror server/app/models (Pydantic v2).
+// Shared API contract types: mirror server/app/models (Pydantic v2).
 // Keep in sync with the backend; these are the front/back contract (WORKFLOW §2).
 
 export type ColorRole = "primary" | "secondary" | "neutral" | "accent";
@@ -69,7 +69,7 @@ export type BrandProfilePatch = Omit<
   "exemplars" | "brand_images" | "uploaded_fonts" | "card_presets"
 >;
 
-// Phase 4c — a proposed brand profile inferred from an uploaded image. Returned
+// Phase 4c: a proposed brand profile inferred from an uploaded image. Returned
 // by POST /workspaces/{id}/brand/extract for review; applied via the brand PATCH.
 export interface BrandExtract {
   colors: BrandColor[];
@@ -92,7 +92,7 @@ export interface Workspace {
   updated_at: string | null;
 }
 
-// Phase 5 — on-brand document templates.
+// Phase 5: on-brand document templates.
 export type TemplateFormat = "docx" | "pptx";
 
 export interface Template {
@@ -194,7 +194,7 @@ export interface CardOutput {
   accent_hex: string | null;
 }
 
-// Phase 2 — document output. One structured model is rendered server-side into
+// Phase 2: document output. One structured model is rendered server-side into
 // each branded format; the files are pulled through an auth-gated download route.
 export interface DocumentSection {
   heading: string;
@@ -220,7 +220,7 @@ export interface DocumentOutput {
   formats: Partial<Record<DocumentFormat, DocumentFormatRef>>;
 }
 
-// Phase 3 — the "LinkedIn Post" objective. One generation holds the post caption
+// Phase 3: the "LinkedIn Post" objective. One generation holds the post caption
 // (TextOutput shape) plus the matching card nested under `card` (CardOutput shape).
 // PATCH (image attach / customization) targets `output.card` server-side.
 export interface PostPackOutput {
@@ -230,7 +230,7 @@ export interface PostPackOutput {
   card: CardOutput;
 }
 
-// Phase 1.5 client-side customization — partial PATCH onto a card's `output`.
+// Phase 1.5 client-side customization: partial PATCH onto a card's `output`.
 // Every field is a no-/generate edit (layout swap, inline copy, accent).
 export interface GenerationUpdate {
   template_id?: CardTemplate;
@@ -310,7 +310,7 @@ export interface ExamplesResponse {
   items: Generation[];
 }
 
-// Phase 6 — paginated list envelopes ({items, next_offset}; null = exhausted).
+// Phase 6: paginated list envelopes ({items, next_offset}; null = exhausted).
 export interface GenerationPage {
   items: Generation[];
   next_offset: number | null;
@@ -337,7 +337,7 @@ export interface SSEMetaFrame {
     retrieval: RetrievalEnvelope;
   };
 }
-// Terminal meta for /generate/card — carries the structured fields + image
+// Terminal meta for /generate/card: carries the structured fields + image
 // keywords alongside the retrieval snapshot.
 export interface SSECardMetaFrame {
   meta: {
@@ -348,7 +348,7 @@ export interface SSECardMetaFrame {
     retrieval: RetrievalEnvelope;
   };
 }
-// Terminal meta for /generate/document — the structured model + the per-format
+// Terminal meta for /generate/document: the structured model + the per-format
 // storage keys, alongside the retrieval snapshot.
 export interface SSEDocumentMetaFrame {
   meta: {

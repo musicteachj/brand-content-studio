@@ -21,7 +21,7 @@ export function ScaledCardBox({ children }: { children: ReactNode }) {
 
   // The inner card is the native 1080×1350 scaled with a transform. Transforms
   // don't shrink layout box size, so the inner div is absolutely positioned (out of
-  // flow) and the outer box is clipped — the box height then comes purely from the
+  // flow) and the outer box is clipped; the box height then comes purely from the
   // 4:5 aspect ratio instead of the un-scaled 1350px height.
   return (
     <div

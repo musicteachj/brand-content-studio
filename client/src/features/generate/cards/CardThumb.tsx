@@ -2,7 +2,7 @@ import { buildCardElement } from "@/features/generate/cards/cardElement";
 import { ScaledCardBox } from "@/features/generate/cards/ScaledCardBox";
 import type { BrandProfile, CardOutput } from "@/types";
 
-/** A history thumbnail of a card generation — the same archetype element used in
+/** A history thumbnail of a card generation: the same archetype element used in
  *  the preview/export, scaled down. Unsplash images render from their remote URL
  *  directly; uploaded images are auth-gated so they're omitted from the thumbnail
  *  (the brand-color field + copy still render). Inject the workspace fonts once at

@@ -215,7 +215,7 @@ async def add_exemplar(
         )
     except WorkspaceWriteConflict:
         # Lost the race against a concurrent add (the pre-check passed but the cap
-        # filled between then and the write) — drop the bytes we just stored.
+        # filled between then and the write), drop the bytes we just stored.
         await get_storage().delete(storage_key)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -253,7 +253,7 @@ async def add_brand_image(
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
     """Save an image to the workspace's reusable brand-image library
-    (`brand_profile.brand_images`). No model call — just validate + store, so it
+    (`brand_profile.brand_images`). No model call: just validate + store, so it
     can later be picked as a card image. Capped; demo-blocked (it mutates)."""
     existing = (workspace.get("brand_profile") or {}).get("brand_images") or []
     if len(existing) >= MAX_BRAND_IMAGES:

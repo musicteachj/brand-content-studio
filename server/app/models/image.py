@@ -1,4 +1,4 @@
-"""Image models — Unsplash search results (server-proxied) + upload response.
+"""Image models: Unsplash search results (server-proxied) + upload response.
 
 Attribution is normalized server-side and is non-optional on Unsplash results:
 the picker and the card both render it (Unsplash license, ARCHITECTURE gotcha #4).

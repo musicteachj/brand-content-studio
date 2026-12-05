@@ -1,7 +1,7 @@
 """Brand auto-extraction (Phase 4c). Two steps:
 
-  1. `extract_palette` — Pillow quantizes the uploaded image to its dominant
-     colors and returns exact hexes (deterministic, no network — unit-testable).
+  1. `extract_palette`: Pillow quantizes the uploaded image to its dominant
+     colors and returns exact hexes (deterministic, no network, unit-testable).
   2. `BrandExtractService.propose`: one Claude **vision** call with structured
      output (JSON matching the strict schema; the image + the detected hexes as
      hints) returns a *proposed* brand profile: named/role-assigned colors + a
@@ -39,7 +39,7 @@ from app.services.brand_fonts import curated_family
 # A ceiling with room for adaptive thinking and Sonnet 5.x's larger token counts.
 EXTRACT_MAX_TOKENS = 4000
 _PALETTE_MAX = 6
-_THUMB = 200  # downscale before quantizing — speed, and averages out JPEG noise
+_THUMB = 200  # downscale before quantizing, speed, and averages out JPEG noise
 
 
 def extract_palette(data: bytes, max_colors: int = _PALETTE_MAX) -> list[str]:
@@ -48,7 +48,7 @@ def extract_palette(data: bytes, max_colors: int = _PALETTE_MAX) -> list[str]:
     img.thumbnail((_THUMB, _THUMB))
     quant = img.quantize(colors=max_colors, method=Image.Quantize.MEDIANCUT)
     palette = quant.getpalette() or []
-    # [(count, palette_index), ...] — PIL types the index loosely, so pin it.
+    # [(count, palette_index), ...]: PIL types the index loosely, so pin it.
     counts = cast("list[tuple[int, int]]", quant.getcolors() or [])
     hexes: list[str] = []
     seen: set[str] = set()

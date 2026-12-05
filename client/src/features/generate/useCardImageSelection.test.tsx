@@ -262,7 +262,7 @@ describe("useCardImageSelection", () => {
     expect((patch.mock.calls[2][1] as { image: CardImage }).image.unsplash_id).toBe("abc");
   });
 
-  it("clearImage cancels an in-flight pick — the resolving fetch can't resurrect it", async () => {
+  it("clearImage cancels an in-flight pick: the resolving fetch can't resurrect it", async () => {
     let resolveFetch!: (v: string) => void;
     fetchImageDataUrl.mockImplementationOnce(() => new Promise((r) => (resolveFetch = r)));
     mount("gen1");
@@ -279,7 +279,7 @@ describe("useCardImageSelection", () => {
       await pick;
     });
 
-    expect(latest.image).toBeNull(); // stays cleared — not resurrected
+    expect(latest.image).toBeNull(); // stays cleared: not resurrected
     expect(latest.imageDataUrl).toBeNull();
   });
 

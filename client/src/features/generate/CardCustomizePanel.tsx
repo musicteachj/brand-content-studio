@@ -29,7 +29,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 /** Quiet post-generation customization (Phase 1.5): swap the layout and pick the
- *  accent from the brand palette — all client-side, re-rendered live in the
+ *  accent from the brand palette: all client-side, re-rendered live in the
  *  preview, persisted only on Save (PATCH, never a `/generate` call). The preview
  *  stays the hero; this panel recedes beneath it. */
 export function CardCustomizePanel({
@@ -44,7 +44,7 @@ export function CardCustomizePanel({
   onSave,
   onDiscard,
 }: Props) {
-  // The accent actually in effect (per-card override, else the brand default) —
+  // The accent actually in effect (per-card override, else the brand default),
   // so the matching swatch reads as selected even before the user picks one.
   const effectiveAccent = cardColors(brand, accentHex).accent.toLowerCase();
   const { radioProps: accentRadioProps } = useRovingRadio(

@@ -1,13 +1,13 @@
 """Prompt construction for brand auto-extraction (Phase 4c).
 
 A single structured-output call (DECISIONS #40) over an uploaded image (a logo, or a page
-of a brand guideline) returns a *proposed* brand profile — palette (named + role-
+of a brand guideline) returns a *proposed* brand profile: palette (named + role-
 assigned), a voice summary, and best-effort font guesses. Pillow extracts the
 exact dominant hexes first and hands them to the model as hints, so the colors
 are accurate and the model only has to name + role them.
 
 The proposal is never auto-applied: the client shows it as a review/apply diff
-(DECISIONS #23). The uploaded image is the only model input here — there is no
+(DECISIONS #23). The uploaded image is the only model input here; there is no
 retrieved <brand_context>, so no injection surface to defend.
 """
 from __future__ import annotations
@@ -18,9 +18,9 @@ _EXTRACT_SYSTEM = """You are a brand designer. You are shown a single image (a b
 
 Rules:
 - Colors: you are given the exact dominant colors detected in the image. Use those hex values verbatim; do not invent new hexes. Give each a short human name and assign a role (primary / secondary / neutral / accent). Drop near-duplicates and obviously incidental colors (e.g. JPEG artifacts). Prefer 3-5 meaningful brand colors.
-- Voice summary: only describe a brand voice you can actually justify from visible text, taglines, or the design's tone. If the image is just a logo with no copy, keep it short and tentative (or empty) — do not fabricate a detailed voice.
+- Voice summary: only describe a brand voice you can actually justify from visible text, taglines, or the design's tone. If the image is just a logo with no copy, keep it short and tentative (or empty), and do not fabricate a detailed voice.
 - Fonts: choose from the allowed families only (the response format lists them). Pick the family closest in style to the typography you see, for example a classic serif heading or a clean sans body. Leave a field empty if the image shows no text for that role.
-- This is a proposal a human will review and edit — be accurate and conservative, not imaginative."""
+- This is a proposal a human will review and edit: be accurate and conservative, not imaginative."""
 
 
 def build_extract_system() -> str:
@@ -57,7 +57,7 @@ BRAND_EXTRACT_TOOL = {
                     "additionalProperties": False,
                     "properties": {
                         "name": {"type": "string", "description": "Short human name, e.g. 'Forest'."},
-                        "hex": {"type": "string", "description": "#RRGGBB — one of the detected hexes."},
+                        "hex": {"type": "string", "description": "#RRGGBB, one of the detected hexes."},
                         "role": {
                             "type": "string",
                             "enum": ["primary", "secondary", "neutral", "accent"],

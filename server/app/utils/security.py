@@ -1,4 +1,4 @@
-"""JWT + password hashing. Uses PyJWT (python-jose was unmaintained — SEC-05)."""
+"""JWT + password hashing. Uses PyJWT (python-jose was unmaintained, SEC-05)."""
 from datetime import datetime, timedelta, timezone
 
 import jwt

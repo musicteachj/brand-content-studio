@@ -22,7 +22,7 @@ router = APIRouter()
 def _token(claims: dict, expires: timedelta) -> Token:
     return Token(
         access_token=create_access_token(data=claims, expires_delta=expires),
-        token_type="bearer",  # noqa: S106 — OAuth token type, not a password
+        token_type="bearer",  # noqa: S106 (OAuth token type, not a password)
         expires_in=int(expires.total_seconds()),
     )
 

@@ -34,7 +34,7 @@ export function useCreateWorkspace() {
 }
 
 // PATCH merges partial updates server-side. `brand_profile` is REPLACED whole
-// (not deep-merged) — send the full identity profile when editing it. The
+// (not deep-merged): send the full identity profile when editing it. The
 // sub-collections are re-hydrated server-side (workspace_service.py), hence the
 // Patch shape rather than the full BrandProfile.
 export interface UpdateWorkspaceInput {
@@ -93,7 +93,7 @@ export function useDeleteLogo(workspaceId: string | null) {
   });
 }
 
-// Phase 4c — propose a brand profile from an uploaded image. Returns a proposal
+// Phase 4c: propose a brand profile from an uploaded image. Returns a proposal
 // only (no server-side mutation), so there's nothing to invalidate; the user
 // reviews + applies it into the editor, which persists via the brand PATCH.
 export function useExtractBrand(workspaceId: string | null) {
@@ -106,7 +106,7 @@ export function useExtractBrand(workspaceId: string | null) {
   });
 }
 
-// Phase 4c exemplar steering — upload a past brand card (the server extracts a
+// Phase 4c exemplar steering: upload a past brand card (the server extracts a
 // style note and stores it on brand_profile.exemplars) / remove one.
 export function useAddExemplar(workspaceId: string | null) {
   const qc = useQueryClient();
@@ -129,7 +129,7 @@ export function useRemoveExemplar(workspaceId: string | null) {
   });
 }
 
-// Brand-image library — save a reusable image (stored on brand_profile.brand_images,
+// Brand-image library: save a reusable image (stored on brand_profile.brand_images,
 // no model call) / remove one. Pickable later as a card image in the picker.
 export function useAddBrandImage(workspaceId: string | null) {
   const qc = useQueryClient();

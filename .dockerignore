@@ -1,4 +1,4 @@
-# Build context excludes. .gitignore does NOT apply to Docker — without this
+# Build context excludes. .gitignore does NOT apply to Docker: without this
 # file, `COPY server/ ./` bakes server/.env (live API keys) into an image layer,
 # where it stays recoverable via `docker history` even if deleted later.
 
@@ -9,7 +9,7 @@
 **/*.pem
 **/*.key
 
-# Local dev data — user uploads and vector/db state, never part of an image
+# Local dev data: user uploads and vector/db state, never part of an image
 server/storage/
 server/uploads/
 chroma/
@@ -39,3 +39,6 @@ client/dist/
 docs/
 *.md
 !README.md
+
+# Billed model evals run by hand from a checkout, never in the image
+server/evals/

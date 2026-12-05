@@ -36,7 +36,7 @@ async def test_retrieval_returns_topk_with_scores(ingested_store):
 
 @pytest.mark.asyncio
 async def test_hybrid_retrieval_always_includes_voice_and_pillars(ingested_store):
-    # A brief with no lexical overlap must still pull BOTH voice and pillars —
+    # A brief with no lexical overlap must still pull BOTH voice and pillars,
     # neither pinned kind may crowd the other out (DECISIONS #16).
     result = await retrieval_service.retrieve(
         ingested_store, NS_A, "zzz unrelated gibberish qqq", k=6, line=NullLine()

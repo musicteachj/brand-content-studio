@@ -1,4 +1,4 @@
-"""The authentication path — the audit's highest-value test gap (TEST-01).
+"""The authentication path: the audit's highest-value test gap (TEST-01).
 
 Every *route* test overrides `get_current_user`, so before this file the real
 token→user path, `authenticate_user`, and `utils/security.py` were never exercised.
@@ -7,7 +7,7 @@ dependency, and routes are integration-tested against the local docker Mongo (sk
 cleanly when it's down, per `test_db`). The limiter is disabled globally in conftest,
 so these never hit 429 (rate limiting is covered in test_rate_limit.py).
 
-Authorization (tenancy) is deliberately out of scope — it's already covered for real
+Authorization (tenancy) is deliberately out of scope: it's already covered for real
 in test_isolation.py. This file is about *authentication*.
 """
 from __future__ import annotations
@@ -79,7 +79,7 @@ def _b64url(obj: dict) -> str:
 
 
 def _alg_none_token(payload: dict) -> str:
-    """A classic `alg:none` forgery — header claims no signature, sig segment empty."""
+    """A classic `alg:none` forgery: header claims no signature, sig segment empty."""
     return f"{_b64url({'alg': 'none', 'typ': 'JWT'})}.{_b64url(payload)}."
 
 
@@ -93,7 +93,7 @@ def _flip_signature(token: str) -> str:
 @pytest_asyncio.fixture
 async def client(test_db):
     """AsyncClient wired to the app, with the DB pointed at the clean test database.
-    `get_current_user` is intentionally NOT overridden — that's the whole point."""
+    `get_current_user` is intentionally NOT overridden: that's the whole point."""
     app.dependency_overrides[get_database] = lambda: test_db
     app.dependency_overrides[get_turnstile_verifier] = lambda: TestKeyVerifier(TURNSTILE_PASS_SECRET)
     transport = ASGITransport(app=app)
@@ -212,7 +212,7 @@ async def test_get_current_user_valid_token_returns_user(test_db):
 async def test_get_current_user_expired_token_401(test_db):
     # Seed a valid, ACTIVE user and expire ITS token: the 401 can then only come from
     # the expiry check. (With a bogus user_id, the lookup miss alone would 401 even if
-    # expiry enforcement were removed — the test wouldn't isolate the behavior.)
+    # expiry enforcement were removed: the test wouldn't isolate the behavior.)
     uid = await _seed_user(test_db, email="exp@x.com")
     token = create_access_token({"user_id": str(uid)}, expires_delta=timedelta(minutes=-1))
     with pytest.raises(HTTPException) as exc:

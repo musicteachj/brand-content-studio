@@ -2,7 +2,7 @@
 
 Before this, the `read → empty(400) → size(413)` triad plus five different
 content-type / extension checks were copy-pasted across nine route handlers.
-Centralizing them here means one place validates every upload — so the security
+Centralizing them here means one place validates every upload, so the security
 posture (size caps, allowed types) is auditable in one file, and a new upload
 route can't drift or forget a check. The OOXML zip-bomb guard is deliberately NOT
 here: it lives in the parsing layer (`utils/archives.assert_safe_ooxml`, called

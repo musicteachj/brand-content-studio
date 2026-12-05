@@ -1,7 +1,7 @@
 // Workspace brand-color UI tint (DESIGN §4). When enabled and a workspace is
 // active, the Folio `--accent` token is overridden with the workspace's primary
 // brand color so active nav + selected states wear the brand. This is COSMETIC
-// ONLY — it never touches semantic tokens (success/warning/destructive), per
+// ONLY: it never touches semantic tokens (success/warning/destructive), per
 // DESIGN §7. Tokens are HSL triplets ("H S% L%") consumed as hsl(var(--token)).
 
 interface Hsl {
@@ -94,7 +94,7 @@ export function applyAccentTint(hex: string | null): void {
   root.style.setProperty("--ring", triplet({ ...hsl, l: Math.min(55, Math.max(25, hsl.l)) }));
   // Readable foreground on the accent fill: whichever of dark-ink / white has the
   // higher WCAG contrast against the accent. HSL lightness is NOT perceptual
-  // luminance — e.g. pure yellow #FFFF00 is L=50 but needs black text (white =
+  // luminance: e.g. pure yellow #FFFF00 is L=50 but needs black text (white =
   // 1.07:1), which the old `hsl.l > 60` test got exactly wrong.
   const accentHex = normalizeHex(hex!)!; // non-null: hexToHsl above already parsed it
   const fg =

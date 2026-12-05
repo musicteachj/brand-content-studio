@@ -49,7 +49,7 @@ export function toForm(brand: BrandProfile): BrandForm {
 }
 
 /** Map an extracted proposal (Phase 4c) into the form-field shape so it can be
- *  applied into the editor for review. Colors/fonts/voice only — accent and logo
+ *  applied into the editor for review. Colors/fonts/voice only; accent and logo
  *  are untouched. Applying replaces the palette + fonts + voice; the user still
  *  reviews and explicitly Saves (the proposal is never persisted directly). */
 export function proposalToForm(
@@ -71,7 +71,7 @@ export function proposalToForm(
 /** Map the edit form back to the brand PATCH payload. The PATCH replaces the
  *  profile whole, so this carries the logo through (it's persisted separately)
  *  and normalizes empty strings to null. The sub-collections are re-hydrated
- *  server-side — see BrandProfilePatch. */
+ *  server-side: see BrandProfilePatch. */
 export function buildBrandProfile(
   values: BrandForm,
   logo: BrandProfile["logo"],

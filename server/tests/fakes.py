@@ -1,4 +1,4 @@
-"""Deterministic test doubles — no network, no cost.
+"""Deterministic test doubles: no network, no cost.
 
 `FakeVectorStore` partitions chunks by workspace namespace (so isolation is
 structural, exactly like Chroma's per-workspace collections) and ranks queries
@@ -155,7 +155,7 @@ class FakeGenerationService:
                 "bullets": ["R-value 3.7 per inch", "Class A fire rating"],
             },
         ],
-        "footer": "Verdure Materials — build with what's already here.",
+        "footer": "Verdure Materials: build with what's already here.",
     }
 
     def __init__(self) -> None:

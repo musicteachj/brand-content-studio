@@ -12,7 +12,7 @@ import { downloadDocumentFile, workspaceDownloadUrl } from "./documentDownload";
 import type { DocumentModel } from "@/types";
 import { makeBrandProfile } from "@/test/factories";
 
-// Verdure-like brand — serif/forest, NOT Folio's Jakarta/magenta.
+// Verdure-like brand: serif/forest, NOT Folio's Jakarta/magenta.
 const BRAND = makeBrandProfile({
   colors: [
     { name: "Forest", hex: "#1C3A2E", role: "primary" },
@@ -113,7 +113,7 @@ describe("downloadDocumentFile", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   });
 
-  it("pulls the file from the auth-gated download route — never /generate", async () => {
+  it("pulls the file from the auth-gated download route, never /generate", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     await downloadDocumentFile(workspaceDownloadUrl("ws1", "gen1"), "docx", "one-pager");
 

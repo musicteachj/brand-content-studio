@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** Horizontal row of layout thumbnails (DESIGN §4). Selected = 2px accent border.
- *  Never auto-selects — the user must pick before generating. The mini previews
+ *  Never auto-selects: the user must pick before generating. The mini previews
  *  use the workspace's own colors so the picker reflects the brand. Reused for the
  *  Phase 1.5 layout swap, where it re-renders the same copy with no generation. */
 export function TemplatePicker({ brand, value, onChange, disabled, accentHex }: Props) {
