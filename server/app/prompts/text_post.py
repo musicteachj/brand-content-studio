@@ -10,7 +10,16 @@ trusted, owner-authored field) goes in the system header.
 from __future__ import annotations
 
 from app.models.generation import Length, Tone
-from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, format_brand_context
+from app.prompts.context import (
+    SCOPE_RULE,
+    SECURITY_RULE,
+    brief_block,
+    format_brand_context,
+    format_brand_fundamentals,
+)
+from app.prompts.context import (
+    study_line as _study_line,
+)
 from app.rag.vector_store import RetrievedChunk
 
 _LENGTH_GUIDANCE = {
@@ -42,12 +51,22 @@ Rules:
 {SCOPE_RULE}"""
 
 
-def build_system(voice_summary: str | None, exemplar_guidance: str | None = None) -> str:
+def build_system(
+    voice_summary: str | None,
+    exemplar_guidance: str | None = None,
+    fundamentals: list[RetrievedChunk] | None = None,
+) -> str:
+    """The system prompt: rules, the voice summary, the exemplar guidance, then the pinned
+    voice and pillars. All of it is the same for every brief in a workspace, so it is sent
+    as a cached prefix (prompt caching); only the user turn changes per brief."""
     system = _SYSTEM_BASE
     if voice_summary:
         system += f"\n\nBrand voice summary (authoritative):\n{voice_summary.strip()}"
     if exemplar_guidance:
         system += f"\n\n{exemplar_guidance}"
+    block = format_brand_fundamentals(fundamentals or [])
+    if block:
+        system += f"\n\nBrand fundamentals (always included):\n{block}"
     return system
 
 
@@ -56,7 +75,9 @@ def _format_context(chunks: list[RetrievedChunk]) -> str:
 
 
 def build_user(
-    brief: str, tone: Tone, length: Length, chunks: list[RetrievedChunk]
+    brief: str, tone: Tone, length: Length, chunks: list[RetrievedChunk],
+    *,
+    has_fundamentals: bool = True,
 ) -> str:
     parts = [
         "Write an on-brand LinkedIn post for this brief:",
@@ -68,8 +89,6 @@ def build_user(
     if tone_note:
         parts.append(tone_note)
     parts.append("")
-    parts.append(
-        "Study the brand material below (its voice, facts, and positioning) and write in that exact voice:"
-    )
+    parts.append(_study_line(has_fundamentals))
     parts.append(_format_context(chunks))
     return "\n".join(parts)

@@ -15,7 +15,17 @@ As in the text-post prompt, retrieved brand chunks are wrapped in a delimited
 from __future__ import annotations
 
 from app.models.generation import CardTemplate, Tone
-from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, fence, format_brand_context
+from app.prompts.context import (
+    SCOPE_RULE,
+    SECURITY_RULE,
+    brief_block,
+    fence,
+    format_brand_context,
+    format_brand_fundamentals,
+)
+from app.prompts.context import (
+    study_line as _study_line,
+)
 from app.rag.vector_store import RetrievedChunk
 
 # Per-archetype copy guidance. These mirror the three Satori card layouts
@@ -61,12 +71,21 @@ Rules:
 _FIELDS_SYSTEM = """You structure finished card copy into typed fields, returned as JSON in the required format. Use the copy you are given as the source of truth: keep its wording and voice, and do not rewrite or embellish it. Then suggest concrete, literal image search keywords that match the card's subject (nouns and scenes a stock-photo search would understand), not abstract concepts."""
 
 
-def build_copy_system(voice_summary: str | None, exemplar_guidance: str | None = None) -> str:
+def build_copy_system(
+    voice_summary: str | None,
+    exemplar_guidance: str | None = None,
+    fundamentals: list[RetrievedChunk] | None = None,
+) -> str:
+    """Same layout as `text_post.build_system`: a cached prefix ending in the pinned
+    voice and pillars."""
     system = _COPY_SYSTEM
     if voice_summary:
         system += f"\n\nBrand voice summary (authoritative):\n{voice_summary.strip()}"
     if exemplar_guidance:
         system += f"\n\n{exemplar_guidance}"
+    block = format_brand_fundamentals(fundamentals or [])
+    if block:
+        system += f"\n\nBrand fundamentals (always included):\n{block}"
     return system
 
 
@@ -75,7 +94,9 @@ def _format_context(chunks: list[RetrievedChunk]) -> str:
 
 
 def build_copy_user(
-    brief: str, template: CardTemplate, tone: Tone, chunks: list[RetrievedChunk]
+    brief: str, template: CardTemplate, tone: Tone, chunks: list[RetrievedChunk],
+    *,
+    has_fundamentals: bool = True,
 ) -> str:
     parts = [
         "Write on-brand copy for a LinkedIn image card for this brief:",
@@ -87,9 +108,7 @@ def build_copy_user(
     if tone_note:
         parts.append(tone_note)
     parts.append("")
-    parts.append(
-        "Study the brand material below (its voice, facts, and positioning) and write in that exact voice:"
-    )
+    parts.append(_study_line(has_fundamentals))
     parts.append(_format_context(chunks))
     return "\n".join(parts)
 

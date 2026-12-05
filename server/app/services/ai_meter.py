@@ -119,8 +119,12 @@ def claude_line(
     max_tokens: int,
     schema: dict[str, Any] | None = None,
     extra_input_tokens: int = 0,
+    cache_system: bool = False,
 ) -> LineRequest:
-    tokens = estimate_tokens(system) + extra_input_tokens
+    """The reservation for one Claude call. With `cache_system`, the system prompt is a
+    cacheable prefix and is reserved at the cache-write price (the worst case, a miss)."""
+    system_tokens = estimate_tokens(system)
+    tokens = (0 if cache_system else system_tokens) + extra_input_tokens
     if isinstance(content, str):
         tokens += estimate_tokens(content)
     else:
@@ -132,9 +136,13 @@ def claude_line(
     if schema is not None:
         tokens += estimate_tokens(json.dumps(schema)) + SCHEMA_OVERHEAD_TOKENS
     model = settings.ai_model
-    return LineRequest(
-        "anthropic", model, purpose, claude_reservation_micros(model, input_tokens=tokens, max_tokens=max_tokens)
+    reserved = claude_reservation_micros(
+        model,
+        input_tokens=tokens,
+        max_tokens=max_tokens,
+        cache_write_tokens=system_tokens if cache_system else 0,
     )
+    return LineRequest("anthropic", model, purpose, reserved)
 
 
 def embedding_line(purpose: str, texts: Sequence[str]) -> LineRequest:

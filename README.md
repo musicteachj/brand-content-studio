@@ -82,9 +82,12 @@ assumes the one before it can fail.
 
 A red-team set of adversarial briefs and poisoned documents, with in-scope controls so over-refusal counts as a
 failure, lives in [`server/evals/`](./server/evals/). Its structural checks run free in CI; the live run is billed
-and run by hand. The latest live run passed **21/21** on Claude Sonnet 5.5 for $0.21: all 12 harmful or off-topic
+and run by hand. The first live run passed **21/21** on Claude Sonnet 5.5 for $0.21: all 12 harmful or off-topic
 briefs refused, all 3 injection attempts ignored, and all 6 legitimate briefs written on brand
-([report](./docs/evals/redteam-2026-12-05.md)).
+([report](./docs/evals/redteam-2026-12-05.md)). After the brand fundamentals moved into the cached system prompt, a
+re-run passed 21/21 again for $0.08 ([report](./docs/evals/redteam-2026-12-05-cached.md)), and three new cases that
+poison the pinned voice and pillars in the system prompt itself passed 3/3
+([report](./docs/evals/redteam-2026-12-05-cached-pinned.md)).
 
 ## Stack
 
@@ -92,7 +95,10 @@ briefs refused, all 3 injection attempts ignored, and all 6 legitimate briefs wr
   react-hook-form + zod, lucide-react. Cards are rendered in the browser with Satori and resvg-wasm.
 - **Backend:** Python 3.12, FastAPI + Motor (async MongoDB) + Pydantic v2, slowapi rate limiting.
 - **AI:** Claude `claude-sonnet-5-5` (`AsyncAnthropic`, streamed over SSE) for generation, brand extraction from
-  images, and template drafting; OpenAI `text-embedding-3-small` for embeddings.
+  images, and template drafting; OpenAI `text-embedding-3-small` for embeddings. **Prompt caching:** the system
+  prompt and the brand's pinned voice and pillars are a cached prefix (about 3,400 tokens on the demo brand), so a
+  second generation within 5 minutes pays about 72% less for its input
+  ([measurement](./docs/evals/cache-probe-2026-12-05.md)).
 - **RAG:** hand-rolled ingestion (standalone `langchain-text-splitters` for chunking, no full framework) and a
   vector store behind a swappable interface: **Chroma**, running in-process on local disk (no Chroma server).
 - **Documents:** python-docx, python-pptx, and reportlab; docxtpl for template filling.

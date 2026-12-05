@@ -94,9 +94,13 @@ async def generate_document(
         db=db,
         visitor_id=ledger_visitor_id(current_user),
     )
-    copy_system = document_prompt.build_copy_system(voice_summary)
+    copy_system = document_prompt.build_copy_system(voice_summary, result.pinned_chunks)
     copy_user = document_prompt.build_copy_user(
-        payload.brief, payload.archetype, payload.tone, result.chunks
+        payload.brief,
+        payload.archetype,
+        payload.tone,
+        result.semantic_chunks,
+        has_fundamentals=bool(result.pinned_chunks),
     )
     fields_system = document_prompt.build_fields_system()
     action = await reserve_action(
