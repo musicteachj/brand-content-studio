@@ -25,6 +25,10 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05: metrics and prompt caching
+
+The three follow-ups from the senior-engineer review: a public live AI metrics page at `/metrics` (time to first text, model cost per generation, refusal rate, from anonymous 30-day events), prompt caching for the generation prompts (about 72% less input cost when a generation reuses the cached prefix, with the red-team eval passing 21/21 and three new system-prompt cases 3/3), and "pinned + semantic" in place of the misleading "hybrid retrieval". PRs #99, #100, and #101.
+
 ### Added: prompt caching
 
 The system prompt of the three streamed calls (text post and LinkedIn caption, card copy, document draft) is now sent as a cached prefix (`cache_control` ephemeral, 5-minute TTL). To make it worth caching, the brand's pinned voice and pillars moved out of the user turn into the system prompt, in a new `<brand_fundamentals>` block sorted so the same set renders byte for byte the same; the user turn keeps the brief, the tone and length guidance, and the brief's semantic matches in `<brand_context>`. The SECURITY rule covers both blocks and now says that only the rules outside them, and the brief, are instructions, since uploaded voice and pillars documents now sit in the system prompt. Source ids are unique across both blocks (`F1`, `F2`, ... for the fundamentals), and the user turn names the fundamentals only when there are some. `RetrievalResult` gains `pinned_chunks` and `semantic_chunks`. The ledger reserves a cached system prompt at the cache-write price (1.25x input), so the status threshold rises to 22,500 input tokens ($0.125 on Sonnet 5.5, from $0.123).
