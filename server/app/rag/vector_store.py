@@ -40,10 +40,21 @@ class VectorStore(Protocol):
         ...
 
     async def get_by_kinds(
-        self, workspace_id: str, kinds: list[str], limit: int = 8
+        self,
+        workspace_id: str,
+        kinds: list[str],
+        limit: int | None = 8,
+        with_text: bool = True,
     ) -> list[RetrievedChunk]:
         """Fetch chunks by `asset_kind`, regardless of similarity. Used for the
-        always-injected brand fundamentals (voice/pillars), the pinned half of retrieval."""
+        always-injected brand fundamentals (voice/pillars), the pinned half of retrieval.
+        `limit=None` returns every match; `with_text=False` leaves `text` empty, so a caller
+        can choose by metadata and then fetch only the chunks it keeps (`get_by_ids`)."""
+        ...
+
+    async def get_by_ids(self, workspace_id: str, ids: list[str]) -> list[RetrievedChunk]:
+        """The chunks with these ids, with their text, in the order asked; unknown ids are
+        skipped."""
         ...
 
     async def count(self, workspace_id: str) -> int:

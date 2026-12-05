@@ -91,3 +91,9 @@ def test_cli_label_writes_a_separate_report(tmp_path, monkeypatch, capsys):
     # The labeled report doesn't exist, so it gets past the overwrite guard and stops at the key.
     assert redteam.main(["--only", "offtopic-code", "--label", "cached", "--confirm-paid-run"]) == 2
     assert "ANTHROPIC_API_KEY is empty" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("label", ["v1.2", "../x", "a/b", "", "has space"])
+def test_cli_rejects_a_label_that_is_not_a_plain_name(label):
+    with pytest.raises(SystemExit):
+        redteam.main(["--label", label])

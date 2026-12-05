@@ -82,17 +82,22 @@ def format_brand_fundamentals(chunks: list[RetrievedChunk]) -> str:
     prefix (prompt caching), and one changed byte would miss the cache."""
     if not chunks:
         return ""
+    return _source_block("brand_fundamentals", sorted(chunks, key=pinned_sort_key), id_prefix="F")
 
-    def key(c: RetrievedChunk) -> tuple[str, str, int, str]:
-        meta = c.get("metadata") or {}
-        return (
-            str(meta.get("asset_kind", "")),
-            str(meta.get("filename", "")),
-            int(meta.get("chunk_index", 0) or 0),
-            str(c.get("id", "")),
-        )
 
-    return _source_block("brand_fundamentals", sorted(chunks, key=key), id_prefix="F")
+def pinned_sort_key(c: RetrievedChunk) -> tuple[str, str, str, int, str]:
+    """The one order for pinned chunks: kind, file, asset, chunk index, id. Each document's
+    chunks stay together even when two documents share a filename. Retrieval picks the
+    pinned subset in this order too, so a workspace with more than the limit pins the same
+    chunks every time and its cached prefix holds."""
+    meta = c.get("metadata") or {}
+    return (
+        str(meta.get("asset_kind", "")),
+        str(meta.get("filename", "")),
+        str(meta.get("asset_id", "")),
+        int(meta.get("chunk_index", 0) or 0),
+        str(c.get("id", "")),
+    )
 
 
 NO_MATCHES = "(no further brand material matched this brief)"

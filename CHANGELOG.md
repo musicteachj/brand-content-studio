@@ -6,15 +6,15 @@ mapped to build phases (see [`docs/PLAN.md`](./docs/PLAN.md)); `1.0.0` is reserv
 
 | Version | Phase |
 |---|---|
-| `0.0.0` | Phase 0 — scaffold |
-| `0.1.0` | Phase 1a — text posts (the RAG loop) |
-| `0.2.0` | Phase 1b — image cards |
-| `0.3.0` | Phase 1.5 — customization |
-| `0.4.0` | Phase 2 — document output |
-| `0.5.0` | Phase 3 — "LinkedIn Post" objective (caption + card) |
-| `0.6.0` | Phase 4 — brand setup & learning |
-| `0.7.0` | Phase 5 — on-brand templates |
-| `0.8.0` | Phase 6 — robustness & limits |
+| `0.0.0` | Phase 0: scaffold |
+| `0.1.0` | Phase 1a: text posts (the RAG loop) |
+| `0.2.0` | Phase 1b: image cards |
+| `0.3.0` | Phase 1.5: customization |
+| `0.4.0` | Phase 2: document output |
+| `0.5.0` | Phase 3: "LinkedIn Post" objective (caption + card) |
+| `0.6.0` | Phase 4: brand setup & learning |
+| `0.7.0` | Phase 5: on-brand templates |
+| `0.8.0` | Phase 6: robustness & limits |
 | `1.0.0` | first public deploy |
 
 After `1.0.0`, releases follow [semver](https://semver.org/): a minor version for new features, a patch for fixes only.
@@ -24,6 +24,17 @@ Phases 1a through 6 (`0.1.0` to `0.8.0`) were never released one by one: they sh
 public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
+
+## [1.2.1] - 2026-12-05: fixes from the 1.2.0 release review
+
+The minor findings from the 1.2.0 release review (none blocked that release), and the decisions log without em dashes. PRs #104 and #105.
+
+### Fixed: from the 1.2.0 release review
+
+- **Metrics never hold up a stream:** the final `[DONE]` frame waits at most 2 seconds for the metrics insert; past that the stream stops waiting and logs it (the insert may still land). The page says that "ended early" covers a server restart as well as a visitor leaving, and that costs are the Claude calls (the brief's embedding isn't counted).
+- **The same pinned chunks every time:** retrieval reads every pinned voice and pillars chunk's metadata (no text, no cap), keeps 16 by a fixed rule, and only then fetches those 16 chunks' text (`get_by_kinds(..., with_text=False)` and the new `get_by_ids`). The kinds take turns (voice first), and within a kind each document (by asset, so two uploads that share a filename are still two) takes its turn. The metadata read is capped at 10,000 chunks as a safety bound, and if a chosen chunk vanishes between the two reads (an asset deleted or re-ingested meanwhile), the metadata is read again and the pick made once more. So a workspace below that cap pins the same chunks on every request, its cached prompt prefix holds, and no long document crowds out the others. (After a re-upload, two documents that share a filename may swap order once, which costs one cache miss.) `docs/ARCHITECTURE.md` shows the new store interface.
+- **Eval scripts:** the red-team `--label` takes letters, digits, `-` and `_` only, and the cache probe shows "n/a" (not zeros or a $0 input cost) when the API reports usage only per iteration, and exits 3 (unknown) instead of passing, including when there are fewer than two cached calls to judge (with its own message); its console lines and a missing time to first text use the same "n/a".
+- **Docs:** `docs/DECISIONS.md` and this changelog's version table no longer use em dashes, and the decisions table's empty cells say "n/a".
 
 ## [1.2.0] - 2026-12-05: metrics and prompt caching
 

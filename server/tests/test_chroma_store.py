@@ -67,3 +67,27 @@ async def test_chroma_never_loads_its_default_embedding_model(tmp_path, monkeypa
 
 async def test_empty_upsert_is_a_no_op(tmp_path):
     assert await ChromaStore(path=str(tmp_path)).upsert_chunks("w", [], []) == 0
+
+
+async def test_get_by_kinds_with_no_limit_returns_every_match(tmp_path):
+    store = ChromaStore(path=str(tmp_path))
+    n = 30
+    await store.upsert_chunks(
+        "w",
+        [_chunk(f"v:{i}", "v", "voice", f"voice {i}") for i in range(n)],
+        [[1.0, float(i), 0.0] for i in range(n)],
+    )
+    assert len(await store.get_by_kinds("w", ["voice"], limit=None)) == n
+    assert len(await store.get_by_kinds("w", ["voice"], limit=5)) == 5
+
+
+async def test_get_by_kinds_can_skip_the_text_and_get_by_ids_fetches_it(tmp_path):
+    store = ChromaStore(path=str(tmp_path))
+    await _fill(store)
+    meta_only = await store.get_by_kinds("w", ["voice"], limit=None, with_text=False)
+    assert sorted(c["id"] for c in meta_only) == ["a:0", "a:1"]
+    assert all(c["text"] == "" and c["metadata"]["asset_kind"] == "voice" for c in meta_only)
+    full = await store.get_by_ids("w", ["a:1", "missing", "a:0"])
+    assert [c["id"] for c in full] == ["a:1", "a:0"]  # requested order; unknown ids skipped
+    assert [c["text"] for c in full] == ["y axis", "x axis"]
+    assert await store.get_by_ids("w", []) == []

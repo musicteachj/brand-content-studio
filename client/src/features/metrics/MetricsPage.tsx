@@ -167,14 +167,16 @@ export function MetricsPage() {
                 {data.outcomes.complete} completed, {data.outcomes.off_brief} set aside as off-topic
                 or harmful, {data.outcomes.declined} declined by the model,{" "}
                 {data.outcomes.unavailable} while the AI provider was unavailable,{" "}
-                {data.outcomes.error} errors, and {data.outcomes.left} where the visitor left before
-                the end. Total time per completed generation: {latency(data.total_time)}.
+                {data.outcomes.error} errors, and {data.outcomes.left} that ended early (the visitor
+                left, or the server restarted during a deploy). Total time per completed generation:{" "}
+                {latency(data.total_time)}.
               </p>
               <p className="mt-4 text-sm text-muted-foreground">
                 Times run from when the server starts work on a request (after its sign-in checks),
-                so they include finding the brand material. Costs are the model calls, from the
-                app&apos;s spend ledger; a generation cut short counts at its reserved cost, since
-                the provider may have billed it.
+                so they include finding the brand material. Costs are the Claude calls, from the
+                app&apos;s spend ledger (the brief&apos;s embedding, a tiny fraction of a cent,
+                isn&apos;t included); a generation cut short counts at its reserved cost, since the
+                provider may have billed it.
               </p>
             </section>
           </>
