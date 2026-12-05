@@ -23,9 +23,11 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
-### Security: react-router 7.18.7
+### Security: react-router 7.18.7, and three dev-tool advisories
 
 Two new advisories against `react-router` 7.0.0 to 7.18.4 (GHSA-2rq8-3rm6-2w8f, high: unbounded route-manifest path expansion during SSR; GHSA-qhgm-jj2j-75wj, high: prototype pollution in the vendored turbo-stream deserializer) failed the CI `audit` job on `dev` and every branch from it. `react-router-dom` moves to 7.18.7 (with `react-router` 7.18.7 and its `set-cookie-parser` 2.7.3), and the `package.json` floor rises to `^7.18.7`. Both advisories target server rendering and framework-mode data loading; Folio is a browser-only SPA that uses neither, so the shipped app never ran the affected code, but the gate stays strict. Gate: vitest 274, eslint, build, `npm audit --omit=dev` clean for the client and the root.
+
+The audit job's client dev-tooling step then failed on three more new advisories, all in build and test tooling that never ships: `cross-spawn` (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, critical: command and argument injection on Windows), `ws` (GHSA-37g9-w4hg-h9qr, high: memory exhaustion via pong responses), and a nested `minimatch` (GHSA-3924-r96c-gp9w, low). `npm audit fix` moves them to 7.1.2, 8.23.1, and 11.0.10, a lockfile-only change. Gate: `npm audit` clean for the client, with the same checks as above.
 
 ## [1.0.0] - 2026-11-25: first public deploy
 
