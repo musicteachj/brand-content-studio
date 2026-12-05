@@ -1,9 +1,10 @@
-"""Hybrid, workspace-scoped retrieval.
+"""Pinned + semantic, workspace-scoped retrieval.
 
 The brand fundamentals (voice + pillars) are *always* injected so they don't
 depend on a similarity hit (DECISIONS #16); semantic top-k then adds the most
-relevant exemplar posts/sections. Every call is scoped to one workspace's
-namespace: the only tenant boundary (ARCHITECTURE gotcha #7)."""
+relevant exemplar posts/sections, by dense vector search (no keyword leg). Every
+call is scoped to one workspace's namespace: the only tenant boundary
+(ARCHITECTURE gotcha #7)."""
 from __future__ import annotations
 
 import asyncio

@@ -43,7 +43,7 @@ class VectorStore(Protocol):
         self, workspace_id: str, kinds: list[str], limit: int = 8
     ) -> list[RetrievedChunk]:
         """Fetch chunks by `asset_kind`, regardless of similarity. Used for the
-        always-injected brand fundamentals (voice/pillars) in hybrid retrieval."""
+        always-injected brand fundamentals (voice/pillars), the pinned half of retrieval."""
         ...
 
     async def count(self, workspace_id: str) -> int:

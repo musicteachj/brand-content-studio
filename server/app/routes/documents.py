@@ -4,7 +4,7 @@ Two surfaces, mirroring the existing generate/serve split:
   - generate (`/api/workspaces/{id}/generate/document`), SSE: stream the draft as
     prose, resolve the typed `DocumentModel` via structured output, build the branded files,
     persist, then emit the format keys. Same `{text} → {meta} → [DONE]` frame shape
-    as /text and /card; same hybrid retrieval and same empty-corpus block.
+    as /text and /card; same pinned + semantic retrieval and same empty-corpus block.
   - download (`/api/workspaces/{id}/generations/{gid}/download/{fmt}`): auth-gated,
     ownership-checked file download. The storage key is rebuilt server-side from
     (workspace, generation, format), never trusted from the stored value.
