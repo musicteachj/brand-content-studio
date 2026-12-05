@@ -13,7 +13,9 @@ and workspace checks), so the retrieval and the ledger reservation count toward 
 first text. Costs come from the ledger lines: a generation cut short counts at its reserved
 (worst-case) cost, as the ledger does, since the provider may have billed it.
 
-Recording never breaks a generation: a failed insert is logged and dropped.
+Recording never breaks or holds up a generation: a failed insert is logged and dropped, and
+the stream stops waiting for an insert after `RECORD_TIMEOUT_S` (it may still land later). `left` covers any stream that ended
+early without an outcome: a visitor who closed it, or a server restart during a deploy.
 """
 from __future__ import annotations
 
@@ -46,6 +48,9 @@ WINDOW_DAYS = 30
 # The latency and cost percentiles sample at most this many completed generations, newest
 # first; the counts and the total cost always cover the whole window.
 MAX_EVENTS = 20_000
+# The longest the end of a stream waits for its metrics insert; past it the event is dropped,
+# so a slow database never holds the visitor's final frame.
+RECORD_TIMEOUT_S = 2.0
 _INDEX_OPTIONS_CONFLICT = 85
 
 
@@ -150,7 +155,12 @@ class GenerationTracker:
             "cost_micros": sum(line.actual_micros or 0 for line in self.action.lines),
         }
         try:
-            await _insert(self.db, doc)
+            with anyio.move_on_after(RECORD_TIMEOUT_S, shield=True) as scope:
+                await _insert(self.db, doc)
+            if scope.cancelled_caught:
+                # Motor runs the insert on an executor thread, so it may still land later; this
+                # only stops waiting. (A native async driver would abort it instead.)
+                logger.warning("Gave up waiting for a generation metric insert after %s s", RECORD_TIMEOUT_S)
         except Exception:  # noqa: BLE001 (metrics must never break a generation)
             logger.warning("Could not record a generation metric", exc_info=True)
 

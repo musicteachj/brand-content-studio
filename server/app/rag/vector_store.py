@@ -40,7 +40,7 @@ class VectorStore(Protocol):
         ...
 
     async def get_by_kinds(
-        self, workspace_id: str, kinds: list[str], limit: int = 8
+        self, workspace_id: str, kinds: list[str], limit: int | None = 8
     ) -> list[RetrievedChunk]:
         """Fetch chunks by `asset_kind`, regardless of similarity. Used for the
         always-injected brand fundamentals (voice/pillars), the pinned half of retrieval."""

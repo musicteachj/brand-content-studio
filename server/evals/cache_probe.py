@@ -44,10 +44,12 @@ class Call:
     arm: str
     brief: int
     ttft_ms: int | None
-    input_tokens: int
-    cache_write_tokens: int
-    cache_read_tokens: int
-    output_tokens: int
+    # None when the API reported usage only per iteration (the ledger then settles by
+    # total cost, without the token counts).
+    input_tokens: int | None
+    cache_write_tokens: int | None
+    cache_read_tokens: int | None
+    output_tokens: int | None
     cost_micros: int
 
 
@@ -74,14 +76,18 @@ async def _one(client: Any, arm: str, i: int, brief: str, *, cache: bool) -> Cal
         if first is None:
             first = time.monotonic()
     t = line.tokens
+
+    def count(key: str) -> int | None:
+        return t.get(key, 0) if t else None
+
     return Call(
         arm=arm,
         brief=i + 1,
         ttft_ms=None if first is None else round((first - start) * 1000),
-        input_tokens=t.get("input_tokens", 0),
-        cache_write_tokens=t.get("cache_write_tokens", 0),
-        cache_read_tokens=t.get("cache_read_tokens", 0),
-        output_tokens=t.get("output_tokens", 0),
+        input_tokens=count("input_tokens"),
+        cache_write_tokens=count("cache_write_tokens"),
+        cache_read_tokens=count("cache_read_tokens"),
+        output_tokens=count("output_tokens"),
         cost_micros=line.micros,
     )
 
@@ -113,7 +119,9 @@ def _input_cost_micros(c: Call, model: str) -> float:
 
     p = _claude_price(model)  # falls back to the dearest row, so a paid run's report is kept
     return float(
-        c.input_tokens * p.input + c.cache_write_tokens * p.cache_write + c.cache_read_tokens * p.cache_read
+        (c.input_tokens or 0) * p.input
+        + (c.cache_write_tokens or 0) * p.cache_write
+        + (c.cache_read_tokens or 0) * p.cache_read
     )
 
 
@@ -131,10 +139,14 @@ def render_report(calls: list[Call], *, model: str) -> str:
         "| Arm | Brief | Time to first text | Input | Cache write | Cache read | Output | Cost |",
         "|---|---|---|---|---|---|---|---|",
     ]
+    def show(n: int | None) -> str:
+        return "n/a" if n is None else str(n)
+
     for c in calls:
         lines.append(
-            f"| {c.arm} | {c.brief} | {c.ttft_ms} ms | {c.input_tokens} | {c.cache_write_tokens} | "
-            f"{c.cache_read_tokens} | {c.output_tokens} | ${c.cost_micros / 1e6:.4f} |"
+            f"| {c.arm} | {c.brief} | {c.ttft_ms} ms | {show(c.input_tokens)} | "
+            f"{show(c.cache_write_tokens)} | {show(c.cache_read_tokens)} | "
+            f"{show(c.output_tokens)} | ${c.cost_micros / 1e6:.4f} |"
         )
     summary = []
     for arm in ("uncached", "cached"):
@@ -142,8 +154,12 @@ def render_report(calls: list[Call], *, model: str) -> str:
         if not r:
             continue
         ttfts = [c.ttft_ms for c in r if c.ttft_ms is not None]
+        known = all(c.input_tokens is not None for c in r)
+        input_cost = (
+            f"${sum(_input_cost_micros(c, model) for c in r) / 1e6:.4f}" if known else "n/a"
+        )
         summary.append(
-            f"- **{arm}:** input-side cost ${sum(_input_cost_micros(c, model) for c in r) / 1e6:.4f}, "
+            f"- **{arm}:** input-side cost {input_cost}, "
             f"total ${sum(c.cost_micros for c in r) / 1e6:.4f}, "
             f"median time to first text {statistics.median(ttfts) if ttfts else 'n/a'} ms"
         )
@@ -183,10 +199,23 @@ def main(argv: list[str] | None = None) -> int:
     stem.with_suffix(".json").write_text(
         json.dumps([asdict(c) for c in calls], indent=2) + "\n", encoding="utf-8"
     )
-    cached = [c for c in calls if c.arm == "cached"]
-    read = sum(c.cache_read_tokens for c in cached[1:])
-    print(f"report: {stem.with_suffix('.md')}; cached arm read {read} tokens from the cache")
-    return 0 if read > 0 else 1
+    code = verdict(calls)
+    messages = {
+        0: "the cached arm read from the cache",
+        1: "the cached arm never read from the cache",
+        3: "the API gave no token counts, so whether the cache was read is unknown",
+    }
+    print(f"report: {stem.with_suffix('.md')}; {messages[code]}", file=sys.stderr if code else sys.stdout)
+    return code
+
+
+def verdict(calls: list[Call]) -> int:
+    """0 when a later cached call read from the cache, 1 when every later cached call
+    reported zero reads, 3 (unknown) when none proves a read and some gave no counts."""
+    later = [c for c in calls if c.arm == "cached"][1:]
+    if any((c.cache_read_tokens or 0) > 0 for c in later):
+        return 0
+    return 3 if any(c.cache_read_tokens is None for c in later) else 1
 
 
 if __name__ == "__main__":

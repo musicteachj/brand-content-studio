@@ -93,14 +93,14 @@ class FakeVectorStore:
         return [r for r in scored if r["score"] > 0][:k]
 
     async def get_by_kinds(
-        self, workspace_id: str, kinds: list[str], limit: int = 8
+        self, workspace_id: str, kinds: list[str], limit: int | None = 8
     ) -> list[RetrievedChunk]:
         ns = self._data.get(workspace_id, {})
         out: list[RetrievedChunk] = []
         for c in ns.values():
             if c["metadata"].get("asset_kind") in kinds:
                 out.append({"id": c["id"], "text": c["text"], "score": 1.0, "metadata": c["metadata"]})
-            if len(out) >= limit:
+            if limit is not None and len(out) >= limit:
                 break
         return out
 
