@@ -14,7 +14,7 @@ model is still told not to invent facts beyond the caption.
 from __future__ import annotations
 
 from app.models.generation import CardTemplate
-from app.prompts.context import brief_block
+from app.prompts.context import brief_block, fence
 
 # Mirror the card archetypes' shape so the distilled copy fits the layout it will
 # be poured into (kept in sync with prompts/image_card.py).
@@ -55,9 +55,7 @@ def build_distill_user(brief: str, template: CardTemplate, caption: str) -> str:
             brief_block(brief),
             "",
             "Finished LinkedIn post to distill into a card (compress to the hook; keep the voice):",
-            "<post>",
-            caption.strip(),
-            "</post>",
+            fence("post", caption),
             "",
             "Return the distilled card fields and suggested image keywords.",
         ]

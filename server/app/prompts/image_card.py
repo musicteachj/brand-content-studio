@@ -15,7 +15,7 @@ As in the text-post prompt, retrieved brand chunks are wrapped in a delimited
 from __future__ import annotations
 
 from app.models.generation import CardTemplate, Tone
-from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, format_brand_context
+from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, fence, format_brand_context
 from app.rag.vector_store import RetrievedChunk
 
 # Per-archetype copy guidance. These mirror the three Satori card layouts
@@ -147,9 +147,7 @@ def build_fields_user(brief: str, template: CardTemplate, copy: str) -> str:
             brief_block(brief),
             "",
             "Finished card copy to structure (keep its wording and voice):",
-            "<card_copy>",
-            copy.strip(),
-            "</card_copy>",
+            fence("card_copy", copy),
             "",
             "Return the structured fields and suggested image keywords.",
         ]

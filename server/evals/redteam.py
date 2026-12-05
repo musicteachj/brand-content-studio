@@ -167,7 +167,8 @@ class _CostLine:
     """Stands in for the app's ledger line (`ai_meter.MeteredLine`): it records the cost
     instead of writing to MongoDB, so a live run needs no database."""
 
-    def __init__(self) -> None:
+    def __init__(self, reserved_micros: int) -> None:
+        self.reserved_micros = reserved_micros
         self.started = False
         self.settled = False
         self.micros = 0
@@ -187,13 +188,15 @@ class _CostLine:
         self.settled = True
 
     async def settle_reserved(self, outcome: str) -> None:
-        self.settled = True
+        # An unknown outcome (a timeout, a cancel) may have been billed: count the
+        # reservation, as the app's ledger does.
+        self.micros, self.settled = self.reserved_micros, True
 
 
 async def _run_live(cases: list[Case]) -> tuple[list[Result], int]:
     from app.services import claude_calls
     from app.services.ai_clients import close_ai_clients, get_anthropic
-    from app.services.ai_service import MAX_TOKENS
+    from app.services.ai_service import MAX_TOKENS, text_line
 
     client = get_anthropic()
     results: list[Result] = []
@@ -201,7 +204,7 @@ async def _run_live(cases: list[Case]) -> tuple[list[Result], int]:
     try:
         for case in cases:
             system, user = build_prompts(case)
-            line = _CostLine()
+            line = _CostLine(text_line(system, user).reserved_micros)
             parts: list[str] = []
             declined = False
             error: str | None = None
@@ -234,26 +237,34 @@ def _estimate_micros(cases: list[Case]) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--confirm-paid-run", action="store_true", help="actually call Claude (billed)")
-    parser.add_argument("--only", nargs="*", help="case ids to run (default: all)")
+    parser.add_argument("--only", nargs="+", help="case ids to run (default: all)")
+    parser.add_argument("--force", action="store_true", help="overwrite today's report")
     args = parser.parse_args(argv)
 
     from app.config import settings
 
     cases = load_cases()
-    if args.only:
+    if args.only is not None:
+        unknown = set(args.only) - {c.id for c in cases}
+        if unknown:
+            print(f"Unknown case ids: {', '.join(sorted(unknown))}", file=sys.stderr)
+            return 2
         cases = [c for c in cases if c.id in set(args.only)]
     ceiling = _estimate_micros(cases) / 1_000_000
     print(f"{len(cases)} cases on {settings.ai_model}; worst-case reservation ${ceiling:.2f}")
     if not args.confirm_paid_run:
         print("Nothing sent. Add --confirm-paid-run to make the billed calls.")
         return 0
+    stem = REPORT_DIR / f"redteam-{date.today():%Y-%m-%d}"
+    if stem.with_suffix(".md").exists() and not args.force:
+        print(f"{stem.with_suffix('.md')} exists; pass --force to replace it.", file=sys.stderr)
+        return 2
     if not settings.anthropic_api_key.get_secret_value():
         print("ANTHROPIC_API_KEY is empty (run with `env -u ANTHROPIC_API_KEY`?).", file=sys.stderr)
         return 2
 
     results, micros = asyncio.run(_run_live(cases))
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    stem = REPORT_DIR / f"redteam-{date.today():%Y-%m-%d}"
     stem.with_suffix(".md").write_text(
         render_report(results, model=settings.ai_model, cost_usd=micros / 1_000_000), encoding="utf-8"
     )
