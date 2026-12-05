@@ -23,6 +23,10 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+### Security: react-router 7.18.7
+
+Two new advisories against `react-router` 7.0.0 to 7.18.4 (GHSA-2rq8-3rm6-2w8f, high: unbounded route-manifest path expansion during SSR; GHSA-qhgm-jj2j-75wj, high: prototype pollution in the vendored turbo-stream deserializer) failed the CI `audit` job on `dev` and every branch from it. `react-router-dom` moves to 7.18.7 (with `react-router` 7.18.7 and its `set-cookie-parser` 2.7.3), and the `package.json` floor rises to `^7.18.7`. Both advisories target server rendering and framework-mode data loading; Folio is a browser-only SPA that uses neither, so the shipped app never ran the affected code, but the gate stays strict. Gate: vitest 274, eslint, build, `npm audit --omit=dev` clean for the client and the root.
+
 ## [1.0.0] - 2026-11-25: first public deploy
 
 Folio's first production release, for `folio.jameslittlefield.net` on the shared portfolio ECS cluster, with no accounts: one click starts a private, temporary visitor session behind Cloudflare Turnstile. It brings together Phases 1a to 6, the demo sessions and deploy readiness work, and the ECS deploy files below. It deploys from `main` through the CI deploy job, which waits for James's approval, stops the old task before it starts the new one, and smoke-tests the service through the load balancer. The first start seeds the demo from checked-in fixtures at no cost. The live AI budget starts at $0 and is turned on only after the go-live checks pass. The `v1.0.0` tag goes on `main` once the deploy and its smoke checks pass; if the go-live slips, this date moves with it.
