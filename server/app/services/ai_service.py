@@ -49,7 +49,8 @@ class GenerationService:
         # close returns, not whenever the event loop finalizes it.
         async with contextlib.aclosing(
             claude_calls.stream_text(
-                self.client, system=system, user=user, max_tokens=MAX_TOKENS, line=line
+                self.client, system=system, user=user, max_tokens=MAX_TOKENS, line=line,
+                cache_system=True,
             )
         ) as stream:
             async for text in stream:
@@ -61,7 +62,8 @@ class GenerationService:
         """Stream short card copy as natural prose for the live typing effect."""
         async with contextlib.aclosing(
             claude_calls.stream_text(
-                self.client, system=system, user=user, max_tokens=CARD_COPY_MAX_TOKENS, line=line
+                self.client, system=system, user=user, max_tokens=CARD_COPY_MAX_TOKENS, line=line,
+                cache_system=True,
             )
         ) as stream:
             async for text in stream:
@@ -84,7 +86,8 @@ class GenerationService:
         Larger budget than card copy: a one-pager is longer than a card."""
         async with contextlib.aclosing(
             claude_calls.stream_text(
-                self.client, system=system, user=user, max_tokens=DOC_COPY_MAX_TOKENS, line=line
+                self.client, system=system, user=user, max_tokens=DOC_COPY_MAX_TOKENS, line=line,
+                cache_system=True,
             )
         ) as stream:
             async for text in stream:
@@ -120,12 +123,14 @@ class GenerationService:
 
 
 def text_line(system: str, user: str, *, purpose: str = "text_post") -> LineRequest:
-    return claude_calls.text_line(purpose, system=system, user=user, max_tokens=MAX_TOKENS)
+    return claude_calls.text_line(
+        purpose, system=system, user=user, max_tokens=MAX_TOKENS, cache_system=True
+    )
 
 
 def card_copy_line(system: str, user: str) -> LineRequest:
     return claude_calls.text_line(
-        "card_copy", system=system, user=user, max_tokens=CARD_COPY_MAX_TOKENS
+        "card_copy", system=system, user=user, max_tokens=CARD_COPY_MAX_TOKENS, cache_system=True
     )
 
 
@@ -144,7 +149,7 @@ def card_fields_line(
 
 def document_copy_line(system: str, user: str) -> LineRequest:
     return claude_calls.text_line(
-        "document_copy", system=system, user=user, max_tokens=DOC_COPY_MAX_TOKENS
+        "document_copy", system=system, user=user, max_tokens=DOC_COPY_MAX_TOKENS, cache_system=True
     )
 
 

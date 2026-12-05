@@ -84,8 +84,14 @@ async def generate_text(
         db=db,
         visitor_id=ledger_visitor_id(current_user),
     )
-    system = text_post.build_system(voice_summary, exemplar_guidance)
-    user = text_post.build_user(payload.brief, payload.tone, payload.length, result.chunks)
+    system = text_post.build_system(voice_summary, exemplar_guidance, result.pinned_chunks)
+    user = text_post.build_user(
+        payload.brief,
+        payload.tone,
+        payload.length,
+        result.semantic_chunks,
+        has_fundamentals=bool(result.pinned_chunks),
+    )
     action = await reserve_action(
         db, [text_line(system, user)], visitor_id=ledger_visitor_id(current_user)
     )
@@ -151,9 +157,13 @@ async def generate_card(
         db=db,
         visitor_id=ledger_visitor_id(current_user),
     )
-    copy_system = image_card.build_copy_system(voice_summary, exemplar_guidance)
+    copy_system = image_card.build_copy_system(voice_summary, exemplar_guidance, result.pinned_chunks)
     copy_user = image_card.build_copy_user(
-        payload.brief, payload.template_id, payload.tone, result.chunks
+        payload.brief,
+        payload.template_id,
+        payload.tone,
+        result.semantic_chunks,
+        has_fundamentals=bool(result.pinned_chunks),
     )
     fields_system = image_card.build_fields_system()
     action = await reserve_action(
@@ -247,8 +257,14 @@ async def generate_post(
         db=db,
         visitor_id=ledger_visitor_id(current_user),
     )
-    caption_system = text_post.build_system(voice_summary, exemplar_guidance)
-    caption_user = text_post.build_user(payload.brief, payload.tone, Length.medium, result.chunks)
+    caption_system = text_post.build_system(voice_summary, exemplar_guidance, result.pinned_chunks)
+    caption_user = text_post.build_user(
+        payload.brief,
+        payload.tone,
+        Length.medium,
+        result.semantic_chunks,
+        has_fundamentals=bool(result.pinned_chunks),
+    )
     distill_system = post_pack.build_distill_system()
     action = await reserve_action(
         db,

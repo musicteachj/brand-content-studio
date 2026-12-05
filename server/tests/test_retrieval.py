@@ -55,3 +55,14 @@ async def test_different_briefs_retrieve_different_chunks(ingested_store):
     a_semantic = {m["chunk_id"] for m in a.meta if not m["pinned"]}
     b_semantic = {m["chunk_id"] for m in b.meta if not m["pinned"]}
     assert a_semantic != b_semantic, "distinct briefs should retrieve distinct exemplars"
+
+
+@pytest.mark.asyncio
+async def test_result_splits_pinned_from_semantic_chunks(ingested_store):
+    result = await retrieval_service.retrieve(
+        ingested_store, NS_A, "hempcrete carbon", k=6, line=NullLine()
+    )
+    kinds = {c["metadata"]["asset_kind"] for c in result.pinned_chunks}
+    assert kinds <= {"voice", "pillars"} and result.pinned_chunks
+    assert result.pinned_chunks + result.semantic_chunks == result.chunks
+    assert not {c["id"] for c in result.pinned_chunks} & {c["id"] for c in result.semantic_chunks}

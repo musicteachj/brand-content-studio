@@ -45,6 +45,16 @@ class RetrievalResult:
     def chunk_ids(self) -> list[str]:
         return [c["id"] for c in self.chunks]
 
+    @property
+    def pinned_chunks(self) -> list[RetrievedChunk]:
+        """The always-included voice and pillars: they go in the cached system prompt."""
+        return [c for c, m in zip(self.chunks, self.meta, strict=True) if m.get("pinned")]
+
+    @property
+    def semantic_chunks(self) -> list[RetrievedChunk]:
+        """The brief's closest matches: they go in the user turn, after the brief."""
+        return [c for c, m in zip(self.chunks, self.meta, strict=True) if not m.get("pinned")]
+
 
 def _meta_item(chunk: RetrievedChunk, pinned: bool) -> dict:
     meta = chunk.get("metadata") or {}

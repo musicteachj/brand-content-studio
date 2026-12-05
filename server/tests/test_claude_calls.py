@@ -603,3 +603,25 @@ async def test_closing_the_service_wrapper_closes_the_model_stream_at_once(metho
         assert await gen.__anext__() == "a"
         assert msgs.manager is not None and not msgs.manager.exited
     assert msgs.manager.exited
+
+
+@pytest.mark.asyncio
+async def test_stream_text_can_cache_the_system_prompt():
+    msgs = _FakeMessages(reply=_message(_text("Hi")), deltas=["Hi"])
+    [t async for t in claude_calls.stream_text(
+        _client(msgs), system="SYS", user="b", max_tokens=10, line=RecordingLine(), cache_system=True
+    )]
+    assert msgs.calls[0]["system"] == [
+        {"type": "text", "text": "SYS", "cache_control": {"type": "ephemeral"}}
+    ]
+
+
+def test_a_cached_system_prompt_is_reserved_at_the_cache_write_price():
+    from app.services.ai_pricing import CLAUDE_PRICES, estimate_tokens
+
+    system, user = "S" * 4000, "U" * 1000
+    plain = claude_calls.text_line("t", system=system, user=user, max_tokens=100)
+    cached = claude_calls.text_line("t", system=system, user=user, max_tokens=100, cache_system=True)
+    price = CLAUDE_PRICES[settings.ai_model]
+    extra = estimate_tokens(system) * (price.cache_write - price.input)
+    assert cached.reserved_micros - plain.reserved_micros == pytest.approx(float(extra), abs=1)
