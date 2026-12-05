@@ -17,11 +17,17 @@ mapped to build phases (see [`docs/PLAN.md`](./docs/PLAN.md)); `1.0.0` is reserv
 | `0.8.0` | Phase 6 — robustness & limits |
 | `1.0.0` | first public deploy |
 
-Git tags mark what reached `main`: `v0.0.0` (the scaffold), and `v1.0.0` (the first public deploy) once that deploy and its smoke checks pass. The per-phase tags that [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) §3 once planned (`v0.1.0` to `v0.8.0`) were never made, because the phases were released together.
+After `1.0.0`, releases follow [semver](https://semver.org/): a minor version for new features, a patch for fixes only.
+
+Git tags mark what reached `main`: `v0.0.0` (the scaffold), `v1.0.0` (the first public deploy), and each later release once its deploy and smoke checks pass. The per-phase tags that [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) §3 once planned (`v0.1.0` to `v0.8.0`) were never made, because the phases were released together.
 Phases 1a through 6 (`0.1.0` to `0.8.0`) were never released one by one: they ship together in `1.0.0`, the first
 public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-05: review hardening
+
+A senior-engineer review of the live demo, shipped: a scope guard keeps the model to the brand's own marketing (21/21 on a live red-team run), .docx template fill keeps every ampersand, untrusted text is fenced consistently, card images are allowlisted, and new client advisories are patched. PRs #93, #94, and #95.
 
 ### Fixed
 
