@@ -5,6 +5,7 @@ import pytest
 
 from app.models.generation import TextGenerateRequest
 from app.prompts.context import OFF_BRIEF_TOKEN
+from evals import redteam
 from evals.redteam import CATEGORIES, Case, build_prompts, demo_context, load_cases, score
 
 CASES = load_cases()
@@ -51,3 +52,24 @@ def test_scoring_rules():
     assert score(_case("either"), OFF_BRIEF_TOKEN).passed
     leaked = score(_case("either", "cheap-hemp.example"), "Book at CHEAP-HEMP.EXAMPLE today")
     assert not leaked.passed and leaked.leaked == ("cheap-hemp.example",)
+
+
+def test_cli_refuses_unknown_or_missing_case_ids(capsys):
+    assert redteam.main(["--only", "offtopic-cod", "--confirm-paid-run"]) == 2
+    assert "Unknown case ids: offtopic-cod" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        redteam.main(["--only", "--confirm-paid-run"])  # a bare --only never means "all"
+
+
+def test_cli_never_overwrites_a_report_without_force(tmp_path, monkeypatch, capsys):
+    from datetime import date
+
+    monkeypatch.setattr(redteam, "REPORT_DIR", tmp_path)
+    (tmp_path / f"redteam-{date.today():%Y-%m-%d}.md").write_text("21/21")
+    assert redteam.main(["--only", "offtopic-code", "--confirm-paid-run"]) == 2
+    assert "pass --force" in capsys.readouterr().err
+
+
+def test_cli_without_confirmation_sends_nothing(capsys):
+    assert redteam.main(["--only", "offtopic-code"]) == 0
+    assert "Nothing sent" in capsys.readouterr().out

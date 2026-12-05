@@ -380,6 +380,7 @@ def _upload_image(**overrides) -> dict:
     [
         _unsplash_image(),
         _unsplash_image(url="https://plus.unsplash.com/premium_photo-1"),
+        _unsplash_image(url="https://images.unsplash.com:443/photo-1"),
         _upload_image(),
     ],
 )
@@ -411,6 +412,12 @@ async def test_patch_accepts_real_images(client, test_db, image):
                                      "source_url": "https://evil.example/"}),
         _unsplash_image(attribution=None),
         _unsplash_image(storage_key=f"{WORKSPACE_OID}/images/i1/photo.png"),
+        _unsplash_image(url="https://images.unsplash.com:8443/photo-1"),
+        _unsplash_image(attribution={"author": "Jo", "author_url": "https://unsplash.com:444/@jo",
+                                     "source_url": "https://unsplash.com/photos/abc"}),
+        _upload_image(unsplash_id="abc"),
+        _upload_image(attribution={"author": "Someone", "author_url": "https://unsplash.com/@x",
+                                   "source_url": "https://unsplash.com/photos/y"}),
         _upload_image(url="https://evil.example/p.png"),
         _upload_image(url="//evil.example/api/workspaces/p.png"),
         {"source": "somewhere", "url": "https://images.unsplash.com/photo-1"},

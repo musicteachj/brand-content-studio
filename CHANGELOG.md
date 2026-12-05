@@ -29,6 +29,14 @@ public deploy, and their notes stay under it below, newest first.
 
 A senior-engineer review of the live demo, shipped: a scope guard keeps the model to the brand's own marketing (21/21 on a live red-team run), .docx template fill keeps every ampersand, untrusted text is fenced consistently, card images are allowlisted, and new client advisories are patched. PRs #93, #94, and #95.
 
+### Fixed: from the release review
+
+- **Fences hold against spaced or hidden tags.** A `<` is now escaped when whitespace or an invisible character (zero width, joiner, soft hyphen, BOM) sits before the `/`, `!`, `?`, or tag name, so `< /brand_context>` can't close a fence. The SECURITY rule tells the model that `&lt;` inside a fenced block stands for `<`, so it writes a plain `<`.
+- **Second calls fence the first call's output.** The card copy, the document draft, and the post caption go into `<card_copy>`, `<document>`, and `<post>` through the same fence, so a brief that steers the first call into writing a closing tag can't inject instructions into the structured call.
+- **Near-miss refusals.** A reply that opens with `[[OFF BRIEF]]`, `[OFF_BRIEF]`, or a token cut short at the cap is a refusal too. Only a reply that opens with `[` is held back, for its first 20 characters. A template fill is refused when a field is the token, not when it merely mentions it.
+- **Card images.** An uploaded image can't carry Unsplash attribution or an Unsplash id (it would show a false photo credit), and Unsplash URLs must use the default port, as the CSP requires.
+- **The red-team runner.** `--only` needs at least one known case id, a run never overwrites the day's report without `--force`, and a call with an unknown outcome is counted at its reservation, as the ledger does.
+
 ### Fixed
 
 - Filling a .docx template no longer loses text after an ampersand ("R&D and Q&A" came out as "R and Q"), and a

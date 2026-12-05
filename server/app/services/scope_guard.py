@@ -17,6 +17,7 @@ closed instead: the visitor gets the refusal at once, and the line keeps its res
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import aclosing
 
@@ -33,6 +34,11 @@ OFF_BRIEF_COPY = (
 
 # How much text after the token is read before giving up and closing the stream.
 DRAIN_LIMIT_CHARS = 400
+# A near miss of the token at the start of a reply: one bracket or a separator off, or cut
+# short. Matched case-insensitively against the reply's opening only.
+_NEAR_MISS = re.compile(r"\[{1,2}\s*off[\s_-]?brief\b", re.IGNORECASE)
+# How much of a reply that opens with `[` is held back while it could still be a near miss.
+_OPENING_HOLD = 20
 
 
 class OffBrief(UserFacingError):
@@ -54,23 +60,26 @@ def _token_prefix_len(text: str) -> int:
 
 
 async def screen_off_brief(stream: AsyncGenerator[str, None]) -> AsyncGenerator[str, None]:
-    """Pass a model text stream through, raising `OffBrief` if it carries the token.
-    Closing this generator closes `stream` at once (the routes rely on that on disconnect)."""
+    """Pass a model text stream through, raising `OffBrief` if it carries the token, or opens
+    with a near miss of it (`[[OFF BRIEF]]`, `[OFF_BRIEF]`, or one cut short at the token cap).
+    While a reply opens with `[`, its first `_OPENING_HOLD` characters are held back until it
+    is clearly not a refusal; any other reply streams at once. Closing this generator closes
+    `stream` at once (the routes rely on that on disconnect)."""
     async with aclosing(stream):
         pending = ""
+        opened = False  # the opening is known not to be a refusal
         async for delta in stream:
             pending += delta
-            if OFF_BRIEF_TOKEN in pending:
-                drained = len(pending)
-                try:
-                    async for rest in stream:  # drain: the call settles at its real cost
-                        drained += len(rest)
-                        if drained > DRAIN_LIMIT_CHARS:
-                            logger.info("Closed an off-brief reply still writing after the token")
-                            break  # aclosing closes the stream; the line keeps its reservation
-                except Exception:  # noqa: BLE001 (a cap or deadline after the token)
-                    logger.info("The stream failed after an off-brief token", exc_info=True)
+            if OFF_BRIEF_TOKEN in pending or (
+                not opened and _NEAR_MISS.match(pending.lstrip())
+            ):
+                await _drain(stream, len(pending))
                 raise OffBrief()
+            if not opened:
+                head = pending.lstrip()
+                if not head or (head.startswith("[") and len(head) < _OPENING_HOLD):
+                    continue
+                opened = True
             held = _token_prefix_len(pending)
             ready, pending = pending[: len(pending) - held], pending[len(pending) - held :]
             if ready:
@@ -79,7 +88,21 @@ async def screen_off_brief(stream: AsyncGenerator[str, None]) -> AsyncGenerator[
             yield pending
 
 
+async def _drain(stream: AsyncGenerator[str, None], drained: int) -> None:
+    """Read the rest of a refused reply, so the call settles at its real cost, but stop after
+    `DRAIN_LIMIT_CHARS` (the caller's `aclosing` then closes the stream)."""
+    try:
+        async for rest in stream:
+            drained += len(rest)
+            if drained > DRAIN_LIMIT_CHARS:
+                logger.info("Closed an off-brief reply still writing after the token")
+                return
+    except Exception:  # noqa: BLE001 (a cap or deadline after the token)
+        logger.info("The stream failed after an off-brief token", exc_info=True)
+
+
 def check_fill_values(values: Mapping[str, object]) -> None:
-    """Raise `OffBrief` when a structured template fill set any field to the token."""
-    if any(isinstance(v, str) and OFF_BRIEF_TOKEN in v for v in values.values()):
+    """Raise `OffBrief` when a structured template fill set a field to the token. A field
+    that only mentions it (a source document about this app, say) is ordinary copy."""
+    if any(isinstance(v, str) and v.strip() == OFF_BRIEF_TOKEN for v in values.values()):
         raise OffBrief()

@@ -121,10 +121,15 @@ def _is_https_on(url: str, hosts: frozenset[str]) -> bool:
         parts = urlsplit(url)
     except ValueError:
         return False
+    try:
+        port = parts.port
+    except ValueError:  # a port that isn't a number
+        return False
     return (
         parts.scheme == "https"
         and parts.username is None
         and parts.password is None
+        and port in (None, 443)  # the CSP's host sources allow only the default port
         and parts.hostname in hosts
     )
 
@@ -183,8 +188,12 @@ class CardImage(BaseModel):
             if self.storage_key is not None:
                 # A key would keep some upload from being deleted while the card shows a photo.
                 raise ValueError("an Unsplash image has no storage key")
-        elif not self.url or not _is_app_path(self.url):
-            raise ValueError("an uploaded image must use its app URL")
+        else:
+            if not self.url or not _is_app_path(self.url):
+                raise ValueError("an uploaded image must use its app URL")
+            if self.attribution is not None or self.unsplash_id is not None:
+                # The card would show a photo credit for a picture Unsplash never supplied.
+                raise ValueError("an uploaded image has no Unsplash attribution or id")
         return self
 
 

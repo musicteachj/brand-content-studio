@@ -95,7 +95,7 @@ def test_fill_values_with_the_token_are_refused():
     with pytest.raises(OffBrief):
         check_fill_values({"title": OFF_BRIEF_TOKEN, "body": OFF_BRIEF_TOKEN})
     with pytest.raises(OffBrief):
-        check_fill_values({"title": "Q3 plan", "body": f" {OFF_BRIEF_TOKEN} "})
+        check_fill_values({"title": "Q3 plan", "body": f" {OFF_BRIEF_TOKEN} "})  # one field is it
 
 
 def test_fill_values_without_the_token_pass():
@@ -126,3 +126,38 @@ async def test_a_long_reply_after_the_token_is_cut_off():
             pass
     assert source.read < 10
     assert source.closed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "deltas",
+    [
+        ["[[OFF BRIEF]]"],
+        ["[[OFF_BRIEF]"],  # cut off at the token cap
+        ["[OFF_BRIEF]"],
+        ["  [[off-brief]]\n"],
+        ["[[OFF", " BRIEF]] sorry"],
+    ],
+)
+async def test_a_near_miss_token_at_the_start_is_still_a_refusal(deltas):
+    source = _Source(deltas)
+    seen: list[str] = []
+    with pytest.raises(OffBrief):
+        async for d in screen_off_brief(source.stream()):
+            seen.append(d)
+    assert "OFF" not in "".join(seen).upper()
+
+
+@pytest.mark.asyncio
+async def test_ordinary_bracketed_openings_still_stream():
+    out, _ = await _collect(["[Draft] ", "Hempcrete locks carbon in."])
+    assert "".join(out) == "[Draft] Hempcrete locks carbon in."
+    out, _ = await _collect(["[[", "Offsite build day]] is Friday."])
+    assert "".join(out) == "[[Offsite build day]] is Friday."
+
+
+def test_a_fill_is_refused_only_when_a_field_is_the_token():
+    with pytest.raises(OffBrief):
+        check_fill_values({"title": f" {OFF_BRIEF_TOKEN} ", "body": ""})
+    # A source document that merely mentions the token still fills.
+    check_fill_values({"title": "About Folio", "body": f"It answers {OFF_BRIEF_TOKEN} when asked."})

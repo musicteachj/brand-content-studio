@@ -16,7 +16,7 @@ trusted header.
 from __future__ import annotations
 
 from app.models.generation import DocumentArchetype, Tone
-from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, format_brand_context
+from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, fence, format_brand_context
 from app.rag.vector_store import RetrievedChunk
 
 # Per-archetype structure guidance. Keeps the drafted prose shaped like the
@@ -158,9 +158,7 @@ def build_fields_user(brief: str, archetype: DocumentArchetype, draft: str) -> s
             brief_block(brief),
             "",
             "Finished document to structure (keep its wording and voice):",
-            "<document>",
-            draft.strip(),
-            "</document>",
+            fence("document", draft),
             "",
             "Return the structured fields.",
         ]
