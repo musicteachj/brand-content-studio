@@ -25,6 +25,10 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+### Changed: "hybrid retrieval" is now "pinned + semantic retrieval"
+
+Folio always includes the brand's voice and pillars, then adds the 6 closest chunks by dense vector search; it has no keyword (BM25) leg. "Hybrid" usually means keyword plus vector search, so the README, `docs/ARCHITECTURE.md`, decisions #16 and #21, and the code's docstrings now say "pinned + semantic", and the README explains how retrieval works and why there is no keyword leg. The older CHANGELOG entries and phase plans keep the old word as written.
+
 ## [1.1.0] - 2026-12-05: review hardening
 
 A senior-engineer review of the live demo, shipped: a scope guard keeps the model to the brand's own marketing (21/21 on a live red-team run), .docx template fill keeps every ampersand, untrusted text is fenced consistently, card images are allowlisted, and new client advisories are patched. PRs #93, #94, and #95.
