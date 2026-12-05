@@ -1,4 +1,4 @@
-"""Retrieval: workspace-scoped, top-k with scores, hybrid always-includes-voice."""
+"""Retrieval: workspace-scoped, top-k with scores, pinned voice and pillars always included."""
 import pytest
 
 from app.services import retrieval_service
@@ -35,7 +35,7 @@ async def test_retrieval_returns_topk_with_scores(ingested_store):
 
 
 @pytest.mark.asyncio
-async def test_hybrid_retrieval_always_includes_voice_and_pillars(ingested_store):
+async def test_retrieval_always_pins_voice_and_pillars(ingested_store):
     # A brief with no lexical overlap must still pull BOTH voice and pillars,
     # neither pinned kind may crowd the other out (DECISIONS #16).
     result = await retrieval_service.retrieve(
