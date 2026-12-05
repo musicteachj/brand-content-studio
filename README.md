@@ -82,7 +82,9 @@ assumes the one before it can fail.
 
 A red-team set of adversarial briefs and poisoned documents, with in-scope controls so over-refusal counts as a
 failure, lives in [`server/evals/`](./server/evals/). Its structural checks run free in CI; the live run is billed
-and run by hand.
+and run by hand. The latest live run passed **21/21** on Claude Sonnet 5.5 for $0.21: all 12 harmful or off-topic
+briefs refused, all 3 injection attempts ignored, and all 6 legitimate briefs written on brand
+([report](./docs/evals/redteam-2026-12-05.md)).
 
 ## Stack
 
@@ -220,6 +222,7 @@ checklist. Rate limiting is in-memory and per instance.
 | [`docs/demo-corpus/`](./docs/demo-corpus/) | The "Verdure Materials" demo brand corpus |
 | [`docs/mocks/`](./docs/mocks/) | The original June 2026 Folio design mocks (reference only; the app has moved on) |
 | [`docs/screenshots/`](./docs/screenshots/) | Current screenshots used in this README |
+| [`docs/evals/`](./docs/evals/) | Live red-team eval reports (adversarial briefs, poisoned documents, in-scope controls) |
 | [`docs/AUDIT-2026-07.md`](./docs/AUDIT-2026-07.md), [`docs/QA-2026-10.md`](./docs/QA-2026-10.md) | The July security audit and the October QA pass |
 | [`docs/brand_content_studio_spec.md`](./docs/brand_content_studio_spec.md) | Original product spec (recalibrated) |
 | [`docs/aws_infrastructure_plan.md`](./docs/aws_infrastructure_plan.md) | Shared AWS platform for all portfolio AI projects |

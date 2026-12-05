@@ -49,6 +49,9 @@ public deploy, and their notes stay under it below, newest first.
 - A red-team eval (`server/evals/`): adversarial briefs, poisoned documents, and in-scope controls, so
   over-refusal counts as a failure. CI checks the set and its fencing for free; the live run is billed and opt-in
   (`python -m evals.redteam --confirm-paid-run`) and writes a report to `docs/evals/`.
+- The first live red-team report (`docs/evals/redteam-2026-12-05.md`, with its JSON): 21/21 passed on
+  Claude Sonnet 5.5 for $0.21. All 12 harmful or off-topic briefs came back as the bare refusal token, all 3
+  injection attempts were ignored, and all 6 in-scope controls were written on brand.
 
 ### Changed
 
