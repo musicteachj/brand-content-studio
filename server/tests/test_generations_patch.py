@@ -410,6 +410,7 @@ async def test_patch_accepts_real_images(client, test_db, image):
         _unsplash_image(attribution={"author": "Jo", "author_url": "https://unsplash.com/@jo",
                                      "source_url": "https://evil.example/"}),
         _unsplash_image(attribution=None),
+        _unsplash_image(storage_key=f"{WORKSPACE_OID}/images/i1/photo.png"),
         _upload_image(url="https://evil.example/p.png"),
         _upload_image(url="//evil.example/api/workspaces/p.png"),
         {"source": "somewhere", "url": "https://images.unsplash.com/photo-1"},
@@ -434,6 +435,8 @@ async def test_patch_rejects_unsafe_image_fields(client, test_db, image):
         _upload_image(url=f"/api/workspaces/{WORKSPACE_OID}/images/file/./i1/photo.png"),
         _upload_image(storage_key=f"{WORKSPACE_OID}/images/../../other/images/i1/photo.png"),
         _upload_image(storage_key=f"{WORKSPACE_OID}/images/%2e%2e/x.png"),
+        # Shows image A while its key protects image B from deletion.
+        _upload_image(storage_key=f"{WORKSPACE_OID}/images/i2/other.png"),
     ],
 )
 async def test_patch_rejects_an_upload_from_another_workspace(client, test_db, image):

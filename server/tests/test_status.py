@@ -112,14 +112,15 @@ def _worst_case_context() -> list[dict]:
     return [dict(c, score=1.0) for c in pinned + others]
 
 
-# Candidate brief characters: a 4-byte emoji, and the angle brackets the prompt fences
-# escape into 4-character entities. The worst of them sets the threshold.
-_WORST_BRIEF_CHARS = ("\U0001F331", "<", ">", "&")
+# Candidate briefs, repeated to the length limit: 4-byte emoji, and tag-like `<a` pairs that
+# the prompt fence escapes into `&lt;a`. The worst of them sets the threshold.
+_WORST_BRIEF_UNITS = ("\U0001F331", "<a", "</", "&")
 
 
 def _largest_generation_reservation() -> int:
     """The largest reservation any generation route makes, over every candidate brief."""
-    return max(_largest_reservation_for(c * _brief_max_length()) for c in _WORST_BRIEF_CHARS)
+    n = _brief_max_length()
+    return max(_largest_reservation_for((u * n)[: n]) for u in _WORST_BRIEF_UNITS)
 
 
 def _largest_reservation_for(brief: str) -> int:

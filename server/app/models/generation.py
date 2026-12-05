@@ -180,6 +180,9 @@ class CardImage(BaseModel):
                 raise ValueError("an Unsplash image must be an https Unsplash CDN URL")
             if self.attribution is None:
                 raise ValueError("an Unsplash image needs its attribution")
+            if self.storage_key is not None:
+                # A key would keep some upload from being deleted while the card shows a photo.
+                raise ValueError("an Unsplash image has no storage key")
         elif not self.url or not _is_app_path(self.url):
             raise ValueError("an uploaded image must use its app URL")
         return self

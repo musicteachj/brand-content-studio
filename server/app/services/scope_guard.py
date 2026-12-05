@@ -10,8 +10,9 @@ nothing is saved. It costs no extra model call.
 The stream screen holds back any trailing text that could be the start of the token, so the
 token itself never reaches the visitor, even when it is split across deltas. (Text the model
 writes before the token has already streamed; the error frame follows it.) When the token shows
-up, the rest of the model stream is read to its end before raising, so the ledger settles
-the call at its real (tiny) cost instead of keeping the whole reservation.
+up, the rest of the model stream is read before raising, so the ledger settles the call at
+its real (tiny) cost. If the model keeps writing past `DRAIN_LIMIT_CHARS` anyway, the stream is
+closed instead: the visitor gets the refusal at once, and the line keeps its reservation.
 """
 from __future__ import annotations
 
@@ -28,6 +29,10 @@ OFF_BRIEF_COPY = (
     "Folio only writes marketing content for this workspace's brand, so it set this brief "
     "aside. Try a brief about the brand's products, projects, customers, or point of view."
 )
+
+
+# How much text after the token is read before giving up and closing the stream.
+DRAIN_LIMIT_CHARS = 400
 
 
 class OffBrief(UserFacingError):
@@ -56,9 +61,13 @@ async def screen_off_brief(stream: AsyncGenerator[str, None]) -> AsyncGenerator[
         async for delta in stream:
             pending += delta
             if OFF_BRIEF_TOKEN in pending:
+                drained = len(pending)
                 try:
-                    async for _ in stream:  # drain: the call settles at its real cost
-                        pass
+                    async for rest in stream:  # drain: the call settles at its real cost
+                        drained += len(rest)
+                        if drained > DRAIN_LIMIT_CHARS:
+                            logger.info("Closed an off-brief reply still writing after the token")
+                            break  # aclosing closes the stream; the line keeps its reservation
                 except Exception:  # noqa: BLE001 (a cap or deadline after the token)
                     logger.info("The stream failed after an off-brief token", exc_info=True)
                 raise OffBrief()

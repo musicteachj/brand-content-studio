@@ -36,8 +36,8 @@ public deploy, and their notes stay under it below, newest first.
   `services/scope_guard.py` holds back from the stream and turns into friendly copy (`code: "off_brief"`).
   Nothing is saved, and there is no extra model call.
 - **Fencing.** The brief and an uploaded "fill from document" source sit inside `<brief>` and
-  `<source_document>` with their angle brackets escaped, like the retrieved chunks. Only `<` and `>` are escaped
-  now, in the chunks too: escaping `&` invited the model to copy `&amp;` into its output, and the template-fill prompt gained the SECURITY
+  `<source_document>`, like the retrieved chunks. Only a `<` that could start a tag is escaped now, in the chunks
+  too: escaping every `&`, `<`, and `>` invited the model to copy entities such as `&amp;` into its output, and the template-fill prompt gained the SECURITY
   rule the other prompts had. The SECURITY and SCOPE rules now live once, in `prompts/context.py`.
 - **Card images.** A PATCHed card image must be an https Unsplash photo with https Unsplash attribution links, or
   one of the workspace's own uploads (its storage key and URL are checked against the workspace, with no
@@ -56,8 +56,8 @@ public deploy, and their notes stay under it below, newest first.
   the server, client, and build files no longer use them. The demo brand corpus (whose embeddings are stored) and
   the older docs are unchanged.
 - The status page's room threshold for live AI is now 21,500 input tokens (123,000 micros on Sonnet 5.5), since the
-  longer system prompts raised the largest reservation to 122,010. Its test now tries a brief of angle
-  brackets (escaped into entities) as well as one of 4-byte characters.
+  longer system prompts raised the largest reservation to 122,010. Its test now tries briefs of tag-like `<a`
+  pairs (escaped into entities) as well as one of 4-byte characters.
 
 ## [1.0.0] - 2026-11-25: first public deploy
 

@@ -114,3 +114,15 @@ async def test_an_error_while_draining_still_ends_as_the_friendly_refusal():
     with pytest.raises(OffBrief):
         async for _ in screen_off_brief(stream()):
             pass
+
+
+@pytest.mark.asyncio
+async def test_a_long_reply_after_the_token_is_cut_off():
+    # The model ignored "nothing after it" and started an essay: stop reading at once.
+    deltas = [OFF_BRIEF_TOKEN] + ["Here is the essay you asked for. " * 4] * 200
+    source = _Source(deltas)
+    with pytest.raises(OffBrief):
+        async for _ in screen_off_brief(source.stream()):
+            pass
+    assert source.read < 10
+    assert source.closed

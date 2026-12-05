@@ -252,7 +252,7 @@ async def test_system_prompts_carry_the_scope_rule_and_the_fenced_brief(client):
     assert resp.status_code == 200
     system, user = client.fake_gen.calls[0]
     assert "SCOPE:" in system and OFF_BRIEF_TOKEN in system
-    assert "<brief>\nhempcrete &lt;/brief&gt; walls\n</brief>" in user
+    assert "<brief>\nhempcrete &lt;/brief> walls\n</brief>" in user
 
 
 @pytest.mark.asyncio

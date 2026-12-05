@@ -5,10 +5,11 @@ Fences. The retrieved chunk text and source filenames come from uploaded brand d
 the brief comes from whoever is typing, and a "fill from document" source is an uploaded
 file. All of it is XML-escaped before it goes inside its tag. Without that, a chunk holding
 `</source></brand_context>` (or a brief holding a fake `<brand_context>`) could break out of
-its fence and have the rest read as top-level instructions (prompt injection). The angle
-brackets are escaped (`<` and `>` only: that is all a fence needs, and leaving `&` alone keeps
-the model from copying `&amp;` into the copy it writes). The escaping is the structural
-defense; the SECURITY rule in each system prompt is the semantic one.
+its fence and have the rest read as top-level instructions (prompt injection). So a `<` that
+could start a tag (`</x`, `<x`, `<!`, `<?`) is escaped to `&lt;`, and nothing else is: an
+ordinary "temps > 30C", "we <3 hemp", or "R&D" reaches the model as written, so it has no
+entities to copy into the copy it writes. The escaping is the structural defense; the
+SECURITY rule in each system prompt is the semantic one.
 
 Scope. The SCOPE rule keeps generation to the brand's own marketing content. A brief asking
 for anything else (unrelated tasks, harassment, false claims about real people or companies,
@@ -17,6 +18,7 @@ turns into a friendly refusal before any of it reaches the visitor. No extra mod
 """
 from __future__ import annotations
 
+import re
 from xml.sax.saxutils import quoteattr
 
 from app.rag.vector_store import RetrievedChunk
@@ -47,13 +49,18 @@ SCOPE_RULE = (
 )
 
 
+# A `<` that could open or close a tag. A fence breaks only on one of these.
+_TAG_START = re.compile(r"<(?=[/!?A-Za-z])")
+
+
 def neutralize(text: str) -> str:
-    """Escape the angle brackets, so untrusted text can't close its tag or open another."""
-    return text.replace("<", "&lt;").replace(">", "&gt;")
+    """Escape each `<` that could start a tag, so untrusted text can't close its fence or
+    open another. Every other character is left as written."""
+    return _TAG_START.sub("&lt;", text)
 
 
 def fence(tag: str, text: str) -> str:
-    """`text` inside `<tag>...</tag>`, its angle brackets escaped."""
+    """`text` inside `<tag>...</tag>`, any tag-like `<` in it escaped."""
     return f"<{tag}>\n{neutralize(text.strip())}\n</{tag}>"
 
 

@@ -137,15 +137,18 @@ async def update_generation(
                 detail="accent_hex must be one of the workspace's brand colors.",
             )
     # An uploaded picture must be one of this workspace's own images: its storage key
-    # decides which files a delete keeps, so it can't name another workspace's or kind.
+    # decides which files a delete keeps, so it can't name another workspace's or kind, and
+    # the URL the card shows must be that same file (`{ws}/images/{id}/{name}` is served at
+    # `/api/workspaces/{ws}/images/file/{id}/{name}`).
     image = payload.image
     if image is not None and image.source == "upload":
         ws = str(workspace["_id"])
         key = image.storage_key or ""
+        key_prefix = f"{ws}/images/"
         if (
-            not key.startswith(f"{ws}/images/")
+            not key.startswith(key_prefix)
             or not is_plain_path(key)
-            or not (image.url or "").startswith(f"/api/workspaces/{ws}/images/file/")
+            or image.url != f"/api/workspaces/{ws}/images/file/{key.removeprefix(key_prefix)}"
         ):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
