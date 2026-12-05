@@ -12,15 +12,20 @@ import time
 from dataclasses import dataclass, field
 
 from app.config import settings
+from app.prompts.context import pinned_sort_key
 from app.rag.embeddings import embed_metered
 from app.rag.vector_store import RetrievedChunk, VectorStore
 from app.services.ai_meter import MeteredLine
 
 PINNED_KINDS = ["voice", "pillars"]
-# Voice + pillars are small, curated docs that must *both* always be injected
-# (DECISIONS #16). Use a limit comfortably above their combined chunk count so
-# one kind (e.g. a multi-chunk voice guide) can't crowd the other out.
+# How many pinned chunks go into the prompt. `pick_pinned` chooses them fairly (taking turns
+# across the kinds and, within a kind, across documents), so a long pillars or voice document
+# can't crowd out the others; this is only the cap on that pick.
 PINNED_LIMIT = 16
+# A safety cap on how many pinned chunks are fetched to choose from (only a workspace's owner
+# can upload). Below it the pick is the same on every request whatever the store's order;
+# above it, Chroma's unpromised order decides which ones are considered.
+PINNED_FETCH_CAP = 1000
 PREVIEW_CHARS = 240
 
 
@@ -72,6 +77,38 @@ def _meta_item(chunk: RetrievedChunk, pinned: bool) -> dict:
     }
 
 
+def pick_pinned(chunks: list[RetrievedChunk], limit: int = PINNED_LIMIT) -> list[RetrievedChunk]:
+    """Choose which pinned chunks to keep: the same ones every time, whatever order they
+    arrive in. The kinds take turns (voice first), and within a kind its documents take
+    turns, so neither a long pillars document nor one long voice document can crowd out the
+    rest. The pick is then sorted for rendering."""
+    by_kind: dict[str, dict[str, list[RetrievedChunk]]] = {}
+    for chunk in sorted(chunks, key=pinned_sort_key):
+        meta = chunk.get("metadata") or {}
+        kind, filename = str(meta.get("asset_kind", "")), str(meta.get("filename", ""))
+        by_kind.setdefault(kind, {}).setdefault(filename, []).append(chunk)
+    queues = [_interleave(list(by_kind[k].values())) for k in sorted(by_kind, key=_kind_rank)]
+    picked: list[RetrievedChunk] = []
+    while len(picked) < limit and any(queues):
+        for queue in queues:
+            if queue and len(picked) < limit:
+                picked.append(queue.pop(0))
+    return sorted(picked, key=pinned_sort_key)
+
+
+def _interleave(groups: list[list[RetrievedChunk]]) -> list[RetrievedChunk]:
+    """One chunk from each group in turn: a0, b0, a1, b1, a2, ..."""
+    out: list[RetrievedChunk] = []
+    for i in range(max((len(g) for g in groups), default=0)):
+        out += [g[i] for g in groups if i < len(g)]
+    return out
+
+
+def _kind_rank(kind: str) -> tuple[int, str]:
+    # PINNED_KINDS order first (voice, then pillars), then any other kind alphabetically.
+    return (PINNED_KINDS.index(kind), kind) if kind in PINNED_KINDS else (len(PINNED_KINDS), kind)
+
+
 async def retrieve(
     store: VectorStore, namespace: str, query: str, k: int = 6, *, line: MeteredLine
 ) -> RetrievalResult:
@@ -84,12 +121,15 @@ async def retrieve(
         return await store.query(namespace, query, vector, k=k)
 
     fundamentals, semantic = await asyncio.gather(
-        store.get_by_kinds(namespace, PINNED_KINDS, limit=PINNED_LIMIT),
+        # Every pinned chunk, so the store's own order (which Chroma doesn't promise) can't
+        # change which ones are kept, and so the cached prompt.
+        store.get_by_kinds(namespace, PINNED_KINDS, limit=PINNED_FETCH_CAP),
         _semantic(),
     )
 
-    # Pinned fundamentals first, in the store's order (deterministic, not set
-    # iteration), then semantic hits by descending score, deduped.
+    # Pinned fundamentals first (a fair, fixed pick of PINNED_LIMIT), then semantic hits by
+    # descending score, deduped.
+    fundamentals = pick_pinned(fundamentals)
     pinned_ids = {c["id"] for c in fundamentals}
     ordered: list[RetrievedChunk] = list(fundamentals)
     seen = set(pinned_ids)

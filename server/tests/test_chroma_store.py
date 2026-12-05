@@ -67,3 +67,15 @@ async def test_chroma_never_loads_its_default_embedding_model(tmp_path, monkeypa
 
 async def test_empty_upsert_is_a_no_op(tmp_path):
     assert await ChromaStore(path=str(tmp_path)).upsert_chunks("w", [], []) == 0
+
+
+async def test_get_by_kinds_with_no_limit_returns_every_match(tmp_path):
+    store = ChromaStore(path=str(tmp_path))
+    n = 30
+    await store.upsert_chunks(
+        "w",
+        [_chunk(f"v:{i}", "v", "voice", f"voice {i}") for i in range(n)],
+        [[1.0, float(i), 0.0] for i in range(n)],
+    )
+    assert len(await store.get_by_kinds("w", ["voice"], limit=None)) == n
+    assert len(await store.get_by_kinds("w", ["voice"], limit=5)) == 5

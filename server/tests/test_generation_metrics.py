@@ -259,3 +259,17 @@ async def test_concurrent_requests_share_one_refresh(client, test_db, monkeypatc
     monkeypatch.setattr(metrics_route, "summarize", counting)
     await asyncio.gather(*(client.get("/api/metrics") for _ in range(5)))
     assert calls == 1
+
+
+@pytest.mark.asyncio
+async def test_a_slow_insert_never_holds_the_stream_open(test_db, monkeypatch):
+    import anyio
+
+    async def slow(*args, **kwargs):
+        await anyio.sleep(30)
+
+    monkeypatch.setattr(gm, "_insert", slow)
+    monkeypatch.setattr(gm, "RECORD_TIMEOUT_S", 0.05)
+    with anyio.fail_after(2):  # without the bound this would wait 30 s before [DONE]
+        seen = await _run(test_db, _events({"text": "ok"}, {"meta": {}}))
+    assert seen[-1] == {"meta": {}}

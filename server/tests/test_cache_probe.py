@@ -39,3 +39,32 @@ def test_report_compares_the_two_arms():
     assert "| cached | 2 | 1500 ms | 950 | 0 | 4300 | 590 | $0.0073 |" in report
     assert "- **uncached:**" in report and "- **cached:**" in report
     assert "—" not in report
+
+
+def test_a_call_without_usage_counts_renders_as_unavailable():
+    calls = [Call("cached", 1, 900, None, None, None, None, 12_000)]
+    report = render_report(calls, model="claude-sonnet-5-5")
+    assert "| cached | 1 | 900 ms | n/a | n/a | n/a | n/a | $0.0120 |" in report
+
+
+def test_an_arm_without_usage_counts_has_no_input_cost():
+    calls = [
+        Call("uncached", 1, 1000, 4400, 0, 0, 300, 10_000),
+        Call("cached", 1, 900, None, None, None, None, 12_000),
+    ]
+    report = render_report(calls, model="claude-sonnet-5-5")
+    assert "- **cached:** input-side cost n/a," in report
+    assert "- **uncached:** input-side cost $0.0088," in report
+
+
+def test_known_cache_reads_pass_even_if_one_call_lacks_counts(tmp_path, monkeypatch):
+    monkeypatch.setattr(cache_probe, "REPORT_DIR", tmp_path)
+    calls = [
+        Call("uncached", 1, 1000, 4400, 0, 0, 300, 10_000),
+        Call("cached", 1, 900, 1000, 3400, 0, 300, 12_000),
+        Call("cached", 2, 800, 1000, 0, 3400, 300, 5_000),
+        Call("cached", 3, 800, None, None, None, None, 5_000),
+    ]
+    assert cache_probe.verdict(calls) == 0
+    assert cache_probe.verdict(calls[:2] + calls[3:]) == 3  # nothing proves a read: unknown
+    assert cache_probe.verdict([*calls[:2], Call("cached", 2, 800, 4400, 0, 0, 300, 9_000)]) == 1

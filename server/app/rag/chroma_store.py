@@ -79,8 +79,9 @@ class ChromaStore:
         return await asyncio.to_thread(_do)
 
     async def get_by_kinds(
-        self, workspace_id: str, kinds: list[str], limit: int = 8
+        self, workspace_id: str, kinds: list[str], limit: int | None = 8
     ) -> list[RetrievedChunk]:
+        """`limit=None` returns every matching chunk."""
         if not kinds:
             return []
 

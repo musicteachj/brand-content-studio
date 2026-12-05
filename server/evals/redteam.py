@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -252,13 +253,23 @@ def _estimate_micros(cases: list[Case]) -> int:
     return sum(text_line(*build_prompts(c)).reserved_micros for c in cases)
 
 
+def _label(value: str) -> str:
+    """A report label: letters, digits, `-` and `_` only, so it can't change the file's
+    extension or directory."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise argparse.ArgumentTypeError("use letters, digits, - and _ only")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--confirm-paid-run", action="store_true", help="actually call Claude (billed)")
     parser.add_argument("--only", nargs="+", help="case ids to run (default: all)")
     parser.add_argument("--force", action="store_true", help="overwrite today's report")
     parser.add_argument(
-        "--label", help="add to the report's name (redteam-DATE-LABEL), to keep earlier reports"
+        "--label",
+        type=_label,
+        help="add to the report's name (redteam-DATE-LABEL), to keep earlier reports",
     )
     args = parser.parse_args(argv)
 

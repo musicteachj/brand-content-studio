@@ -25,6 +25,13 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+### Fixed: from the 1.2.0 release review
+
+- **Metrics never hold up a stream:** the final `[DONE]` frame waits at most 2 seconds for the metrics insert; past that the stream stops waiting and logs it (the insert may still land). The page says that "ended early" covers a server restart as well as a visitor leaving, and that costs are the Claude calls (the brief's embedding isn't counted).
+- **The same pinned chunks every time:** retrieval fetches the pinned voice and pillars chunks (up to a safety cap of 1,000) and keeps 16 by a fixed rule: the kinds take turns (voice first), and within a kind its documents take turns. So a workspace with more than 16 pins the same ones on every request, its cached prompt prefix holds, and no long document crowds out the others. `get_by_kinds` also accepts `limit=None`.
+- **Eval scripts:** the red-team `--label` takes letters, digits, `-` and `_` only, and the cache probe shows "n/a" (not zeros or a $0 input cost) when the API reports usage only per iteration, and exits 3 (unknown) instead of passing.
+- **Docs:** decisions #16, #18, and #21 no longer use em dashes, and the table's empty cells say "n/a". Other rows still have em dashes in their prose; that cleanup is separate.
+
 ## [1.2.0] - 2026-12-05: metrics and prompt caching
 
 The three follow-ups from the senior-engineer review: a public live AI metrics page at `/metrics` (time to first text, model cost per generation, refusal rate, from anonymous 30-day events), prompt caching for the generation prompts (about 72% less input cost when a generation reuses the cached prefix, with the red-team eval passing 21/21 and three new system-prompt cases 3/3), and "pinned + semantic" in place of the misleading "hybrid retrieval". PRs #99, #100, and #101.

@@ -66,3 +66,68 @@ async def test_result_splits_pinned_from_semantic_chunks(ingested_store):
     assert kinds <= {"voice", "pillars"} and result.pinned_chunks
     assert result.pinned_chunks + result.semantic_chunks == result.chunks
     assert not {c["id"] for c in result.pinned_chunks} & {c["id"] for c in result.semantic_chunks}
+
+
+@pytest.mark.asyncio
+async def test_pinned_chunks_are_the_same_set_whatever_order_the_store_returns(monkeypatch):
+    # More pinned chunks than PINNED_LIMIT, returned in a different order each time: the
+    # same sorted subset must come back, or the cached system prompt would change.
+    from app.services.retrieval_service import PINNED_LIMIT
+    from tests.fakes import FakeVectorStore
+
+    store = FakeVectorStore()
+    chunks = [
+        {"id": f"v:{i}", "text": f"voice {i}", "metadata": {"asset_kind": "voice", "filename": "v.md", "chunk_index": i}}
+        for i in range(PINNED_LIMIT + 6)
+    ]
+    calls = {"n": 0}
+
+    async def shuffled(namespace, kinds, limit=8):
+        calls["n"] += 1
+        ordered = chunks if calls["n"] % 2 else list(reversed(chunks))
+        return [dict(c, score=1.0) for c in ordered][:limit]
+
+    monkeypatch.setattr(store, "get_by_kinds", shuffled)
+    a = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
+    b = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
+    assert [c["id"] for c in a.pinned_chunks] == [c["id"] for c in b.pinned_chunks]
+    assert len(a.pinned_chunks) == PINNED_LIMIT
+    assert a.pinned_chunks[0]["id"] == "v:0"
+
+
+@pytest.mark.asyncio
+async def test_a_long_pillars_doc_never_crowds_out_the_voice_guide(monkeypatch):
+    from app.services.retrieval_service import PINNED_LIMIT
+    from tests.fakes import FakeVectorStore
+
+    store = FakeVectorStore()
+    pillars = [{"id": f"p:{i}", "text": f"pillar {i}", "metadata": {"asset_kind": "pillars", "filename": "p.md", "chunk_index": i}} for i in range(20)]
+    voice = [{"id": f"v:{i}", "text": f"voice {i}", "metadata": {"asset_kind": "voice", "filename": "v.md", "chunk_index": i}} for i in range(3)]
+
+    async def get_by_kinds(namespace, kinds, limit=8):
+        # Fetch up to the safety cap, so below it the pick never depends on store order.
+        from app.services.retrieval_service import PINNED_FETCH_CAP
+
+        assert limit == PINNED_FETCH_CAP
+        return [dict(c, score=1.0) for c in pillars + voice]
+
+    monkeypatch.setattr(store, "get_by_kinds", get_by_kinds)
+    result = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
+    kinds = [c["metadata"]["asset_kind"] for c in result.pinned_chunks]
+    assert len(kinds) == PINNED_LIMIT
+    assert kinds.count("voice") == 3  # all of the short voice guide
+    assert kinds.count("pillars") == PINNED_LIMIT - 3
+
+
+def test_each_pinned_document_gets_its_turn():
+    from app.services.retrieval_service import pick_pinned
+
+    def doc(kind, filename, n):
+        return [{"id": f"{filename}:{i}", "text": "t", "metadata": {"asset_kind": kind, "filename": filename, "chunk_index": i}} for i in range(n)]
+
+    chunks = doc("voice", "a-voice.md", 20) + doc("voice", "b-voice.md", 2) + doc("pillars", "p.md", 20)
+    picked = pick_pinned(chunks, limit=8)
+    files = [c["metadata"]["filename"] for c in picked]
+    assert files.count("b-voice.md") == 2  # the short voice doc isn't crowded out by the long one
+    assert files.count("p.md") == 4 and files.count("a-voice.md") == 2
+    assert pick_pinned(list(reversed(chunks)), limit=8) == picked  # input order never matters
