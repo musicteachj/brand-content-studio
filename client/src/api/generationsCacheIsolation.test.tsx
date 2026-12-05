@@ -6,7 +6,7 @@ import { setupMswServer } from "@/test/msw/lifecycle";
 
 setupMswServer();
 
-// Renders just the generation ids for a workspace — enough to observe which
+// Renders just the generation ids for a workspace, enough to observe which
 // workspace's list is on screen. The default MSW handler returns `gen-<workspaceId>`.
 function Harness({ workspaceId }: { workspaceId: string }) {
   const q = useGenerations(workspaceId);
@@ -21,7 +21,7 @@ function Harness({ workspaceId }: { workspaceId: string }) {
 }
 
 describe("generations cache isolation on workspace switch", () => {
-  it("switching workspace refetches — workspace A's generations don't render under B", async () => {
+  it("switching workspace refetches: workspace A's generations don't render under B", async () => {
     // One shared client across the switch: if the query key dropped workspaceId,
     // B would read A's cached page and this test would fail.
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

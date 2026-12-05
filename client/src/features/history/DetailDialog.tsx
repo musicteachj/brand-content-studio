@@ -49,7 +49,7 @@ export function DetailDialog({
   function customize() {
     if (!gen) return;
     // Hand this card to the Generate editor (layout/accent/copy edits, image
-    // swap) — no model call. Cleared once consumed there.
+    // swap): no model call. Cleared once consumed there.
     setHydrate(gen);
     onClose();
     navigate("/generate");

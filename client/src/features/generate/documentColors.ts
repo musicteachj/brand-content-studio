@@ -2,7 +2,7 @@
 // `document_service._brand_colors` exactly so the on-screen preview reads like
 // the generated .docx / PDF (preview == file by construction). The ink/muted
 // values are the document's own neutral text colors (a real document is dark
-// text on white paper, theme-independent) — not Folio app tokens (DESIGN §7).
+// text on white paper, theme-independent): not Folio app tokens (DESIGN §7).
 import type { BrandProfile } from "@/types";
 
 const INK = "#1A1D21";
@@ -25,7 +25,7 @@ export function documentColors(brand: BrandProfile): DocColors {
       first ??= c.hex;
     }
   }
-  // Falsy (not nullish) fallbacks to mirror the server's `or` chain exactly — an
+  // Falsy (not nullish) fallbacks to mirror the server's `or` chain exactly: an
   // empty-string hex must fall through, so the preview matches the rendered file.
   const primary = byRole.primary || first || FALLBACK_PRIMARY;
   const accent = brand.accent_hex || byRole.accent || byRole.secondary || primary;

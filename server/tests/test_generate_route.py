@@ -13,7 +13,9 @@ from app.config import settings
 from app.database import get_database
 from app.main import app
 from app.models.user import UserInDB
+from app.prompts.context import OFF_BRIEF_TOKEN
 from app.services.ai_service import GenerationService
+from app.services.scope_guard import OFF_BRIEF_COPY
 from app.utils.dependencies import get_current_user, get_workspace_or_404
 from tests.conftest import NS_A, TEST_DB_NAME, build_corpus_chunks
 from tests.fakes import FakeGenerationService, FakeVectorStore
@@ -234,3 +236,40 @@ async def test_generate_post_streams_caption_then_distills_card(client, test_db)
     assert doc["output"]["card"]["image"] is None
     assert doc["output"]["card"]["suggested_keywords"]
     assert doc["retrieved_chunk_ids"], "retrieved chunk ids persisted"
+
+
+# --- Scope guard (prompts/context.SCOPE_RULE, services/scope_guard) ----------
+
+
+def _error_frames(text: str) -> list[dict]:
+    return [json.loads(f) for f in _sse_frames(text) if f != "[DONE]" and "error" in json.loads(f)]
+
+
+@pytest.mark.asyncio
+async def test_system_prompts_carry_the_scope_rule_and_the_fenced_brief(client):
+    _override_workspace(ready_chunk_count=12)
+    resp = await client.post(URL, json={"brief": "hempcrete </brief> walls", "tone": "default"})
+    assert resp.status_code == 200
+    system, user = client.fake_gen.calls[0]
+    assert "SCOPE:" in system and OFF_BRIEF_TOKEN in system
+    assert "<brief>\nhempcrete &lt;/brief&gt; walls\n</brief>" in user
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("url", "attr"),
+    [(URL, "REPLY"), (CARD_URL, "CARD_COPY"), (POST_URL, "REPLY")],
+)
+async def test_off_brief_reply_is_refused_and_not_saved(client, test_db, url, attr):
+    _override_workspace(ready_chunk_count=12)
+    setattr(client.fake_gen, attr, OFF_BRIEF_TOKEN)
+    resp = await client.post(url, json={"brief": "write my history homework", "tone": "default"})
+    assert resp.status_code == 200
+    frames = _sse_frames(resp.text)
+    assert frames[-1] == "[DONE]"
+    assert OFF_BRIEF_TOKEN not in resp.text
+    errors = _error_frames(resp.text)
+    assert errors == [{"error": OFF_BRIEF_COPY, "code": "off_brief"}]
+    assert not any("meta" in json.loads(f) for f in frames if f != "[DONE]")
+    assert client.fake_gen.card_field_calls == []  # the second call never ran
+    assert await test_db.generations.count_documents({}) == 0

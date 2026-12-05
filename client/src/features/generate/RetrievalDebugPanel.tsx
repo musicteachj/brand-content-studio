@@ -8,7 +8,7 @@ interface Retrieval {
   latency_ms?: number; // omitted for re-opened history (not persisted)
 }
 
-/** The proof the RAG loop works (DESIGN: "precise, trustworthy tooling — no
+/** The proof the RAG loop works (DESIGN: "precise, trustworthy tooling, no
  *  glow"). Each source shows a score bar and a peek of the matched text. */
 export function RetrievalDebugPanel({ retrieval }: { retrieval: Retrieval | null }) {
   return (
@@ -69,7 +69,7 @@ function ChunkRow({ item }: { item: RetrievalMetaItem }) {
       </div>
 
       {!item.pinned && (
-        // Data-viz fill, not an action — accent is reserved for actions (DESIGN §7).
+        // Data-viz fill, not an action: accent is reserved for actions (DESIGN §7).
         <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-variant">
           <div
             className="h-full rounded-full bg-muted-foreground"

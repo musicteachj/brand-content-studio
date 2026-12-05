@@ -1,4 +1,4 @@
-// The short-deck rendered as branded 16:9 slide cards — the same structured
+// The short-deck rendered as branded 16:9 slide cards, the same structured
 // model the server pours into the .pptx (title slide → content slides → closing),
 // in the workspace's own colors and fonts (never Folio chrome, DESIGN §7).
 // `compact` renders the title slide only, for History thumbnails.

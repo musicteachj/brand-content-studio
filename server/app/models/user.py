@@ -48,7 +48,7 @@ class UserResponse(BaseModel):
 
 class Token(BaseModel):
     access_token: str
-    token_type: str = "bearer"  # noqa: S105 — OAuth token type, not a password
+    token_type: str = "bearer"  # noqa: S105 (OAuth token type, not a password)
     expires_in: int  # seconds
 
 

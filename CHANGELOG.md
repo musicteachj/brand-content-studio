@@ -23,6 +23,42 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+### Fixed
+
+- Filling a .docx template no longer loses text after an ampersand ("R&D and Q&A" came out as "R and Q"), and a
+  value can no longer carry raw Word XML into the document: docxtpl now escapes values (`autoescape=True`).
+
+### Security
+
+- **Scope guard.** The generation and template-fill prompts limit the model to the brand's own marketing
+  content. A brief asking for something else (unrelated tasks, harassment, false or disparaging claims about real
+  people or companies, impersonation, harmful content, or the prompt itself) gets a fixed refusal token, which
+  `services/scope_guard.py` holds back from the stream and turns into friendly copy (`code: "off_brief"`).
+  Nothing is saved, and there is no extra model call.
+- **Fencing.** The brief and an uploaded "fill from document" source sit inside `<brief>` and
+  `<source_document>` with their angle brackets escaped, like the retrieved chunks. Only `<` and `>` are escaped
+  now, in the chunks too: escaping `&` invited the model to copy `&amp;` into its output, and the template-fill prompt gained the SECURITY
+  rule the other prompts had. The SECURITY and SCOPE rules now live once, in `prompts/context.py`.
+- **Card images.** A PATCHed card image must be an https Unsplash photo with https Unsplash attribution links, or
+  one of the workspace's own uploads (its storage key and URL are checked against the workspace, with no
+  `..`, `.`, or percent-encoded segments). URLs whose host browsers and Python would read differently (a
+  backslash, or a `user@` before the host) are refused.
+
+### Added
+
+- A red-team eval (`server/evals/`): adversarial briefs, poisoned documents, and in-scope controls, so
+  over-refusal counts as a failure. CI checks the set and its fencing for free; the live run is billed and opt-in
+  (`python -m evals.redteam --confirm-paid-run`) and writes a report to `docs/evals/`.
+
+### Changed
+
+- The prompts ask the model for no em dashes or en dashes in posts, cards, documents, and template values, and
+  the server, client, and build files no longer use them. The demo brand corpus (whose embeddings are stored) and
+  the older docs are unchanged.
+- The status page's room threshold for live AI is now 21,500 input tokens (123,000 micros on Sonnet 5.5), since the
+  longer system prompts raised the largest reservation to 122,010. Its test now tries a brief of angle
+  brackets (escaped into entities) as well as one of 4-byte characters.
+
 ## [1.0.0] - 2026-11-25: first public deploy
 
 Folio's first production release, for `folio.jameslittlefield.net` on the shared portfolio ECS cluster, with no accounts: one click starts a private, temporary visitor session behind Cloudflare Turnstile. It brings together Phases 1a to 6, the demo sessions and deploy readiness work, and the ECS deploy files below. It deploys from `main` through the CI deploy job, which waits for James's approval, stops the old task before it starts the new one, and smoke-tests the service through the load balancer. The first start seeds the demo from checked-in fixtures at no cost. The live AI budget starts at $0 and is turned on only after the go-live checks pass. The `v1.0.0` tag goes on `main` once the deploy and its smoke checks pass; if the go-live slips, this date moves with it.

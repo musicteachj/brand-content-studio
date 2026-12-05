@@ -18,6 +18,7 @@ from app.models.generation import (
     GenerationPage,
     GenerationResponse,
     GenerationUpdate,
+    is_plain_path,
 )
 from app.models.user import UserInDB
 from app.services import generations_service
@@ -134,6 +135,21 @@ async def update_generation(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="accent_hex must be one of the workspace's brand colors.",
+            )
+    # An uploaded picture must be one of this workspace's own images: its storage key
+    # decides which files a delete keeps, so it can't name another workspace's or kind.
+    image = payload.image
+    if image is not None and image.source == "upload":
+        ws = str(workspace["_id"])
+        key = image.storage_key or ""
+        if (
+            not key.startswith(f"{ws}/images/")
+            or not is_plain_path(key)
+            or not (image.url or "").startswith(f"/api/workspaces/{ws}/images/file/")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="The image must be one of this workspace's uploads.",
             )
     doc = await generations_service.update_generation_output(
         db, workspace["_id"], generation_id, patch, nested_key=nested_key, session_id=session_id

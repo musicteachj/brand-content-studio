@@ -1,6 +1,6 @@
 // The curated brand-font set. Heading/Body pick from serif+sans; Mono from mono.
 // Every serif/sans family here MUST have a bundled TTF server-side for PDF parity
-// (see server/tests/test_brand_fonts.py CURATED_PDF_FAMILIES — keep in sync).
+// (see server/tests/test_brand_fonts.py CURATED_PDF_FAMILIES: keep in sync).
 export type FontCategory = "serif" | "sans" | "mono";
 
 export interface FontOption {
@@ -43,8 +43,8 @@ export interface FontSelectOption {
 }
 
 /** The Select options for a role: a "Default" empty option, the role-appropriate
- *  families, the workspace's uploaded families (usable in any role), and — if the
- *  stored value isn't in either set — a preserved "<name> (current)" option so a
+ *  families, the workspace's uploaded families (usable in any role), and, if the
+ *  stored value isn't in either set, a preserved "<name> (current)" option so a
  *  Select never silently drops saved data. */
 export function optionsForRole(
   role: FontRole,

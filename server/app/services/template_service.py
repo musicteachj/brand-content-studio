@@ -119,7 +119,9 @@ def _fill_docx(data: bytes, values: dict[str, str]) -> bytes:
     tpl = _load_docx(data)  # single parse; also rejects `{% %}`/`{# #}` logic tags
     # Sandbox the Jinja env belt-and-suspenders: _load_docx already rejects
     # statements, but keep the sandbox in case an unforeseen construct slips past.
-    tpl.render(values, jinja_env=SandboxedEnvironment())  # missing var → empty string
+    # autoescape: docxtpl's default is off, which drops text after any "&" ("R&D" came out
+    # as "R") and lets a value carry raw Word XML into the document. Values are plain text.
+    tpl.render(values, jinja_env=SandboxedEnvironment(), autoescape=True)  # missing var: empty
     out = BytesIO()
     tpl.save(out)
     return out.getvalue()

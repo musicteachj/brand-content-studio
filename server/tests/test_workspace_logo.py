@@ -22,7 +22,7 @@ from tests.conftest import TEST_DB_NAME
 WORKSPACE_OID = ObjectId()
 OWNER_OID = ObjectId()
 
-# A minimal valid 1x1 PNG (bytes only — the route validates by extension/type).
+# A minimal valid 1x1 PNG (bytes only, the route validates by extension/type).
 PNG_1x1 = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108020000009077"
     "53de0000000a49444154789c6360000002000154a24f3f0000000049454e44ae426082"

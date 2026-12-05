@@ -1,7 +1,7 @@
 """Storage abstraction. Local filesystem for dev; S3 swaps in for prod behind
 the same `StorageBackend` protocol (DECISIONS #13). Storage keys are derived
 server-side (never from raw client filenames) and every read/write is confined
-to the storage root — a path-traversal guard, since filenames are untrusted."""
+to the storage root: a path-traversal guard, since filenames are untrusted."""
 from __future__ import annotations
 
 import asyncio
@@ -54,7 +54,7 @@ def build_font_key(workspace_id: str, font_id: str, filename: str) -> str:
 
 # Generated documents (Phase 2). Allow-listed formats only; the key is fully
 # server-derived from (workspace, generation, format), so the download route
-# never trusts a stored or client-supplied key — it rebuilds this and reads it.
+# never trusts a stored or client-supplied key; it rebuilds this and reads it.
 DOCUMENT_FORMATS = ("docx", "pdf", "pptx")
 
 
@@ -119,7 +119,7 @@ class LocalStorage:
 
     def _resolve(self, key: str) -> Path:
         target = (self._root / key).resolve()
-        # Confine to the storage root — reject any key that escapes it.
+        # Confine to the storage root: reject any key that escapes it.
         if self._root != target and self._root not in target.parents:
             raise ValueError(f"Illegal storage key escapes root: {key!r}")
         return target

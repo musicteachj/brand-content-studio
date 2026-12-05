@@ -91,7 +91,7 @@ async def test_db():
         await client.admin.command("ping")
     except Exception:
         client.close()
-        pytest.skip("MongoDB not reachable (start docker-compose) — skipping integration test")
+        pytest.skip("MongoDB not reachable (start docker-compose): skipping integration test")
 
     db = client[TEST_DB_NAME]
     for coll in TEST_COLLECTIONS:

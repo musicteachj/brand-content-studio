@@ -188,7 +188,7 @@ def parse_post(text: str) -> dict:
 
 def build_card_output(template_id: str, extracted: dict) -> dict:
     """Shape the structured-output result into the persisted card `output` (DATA_MODEL.md).
-    The image is null at stream end — it is selected client-side in parallel and
+    The image is null at stream end; it is selected client-side in parallel and
     attached via PATCH once the user picks one."""
     keywords = extracted.get("suggested_keywords") or []
     return {
@@ -208,7 +208,7 @@ def build_card_output(template_id: str, extracted: dict) -> dict:
 def build_post_pack_output(caption: str, template_id: str, extracted: dict) -> dict:
     """Shape a post_pack `output` (Phase 3): the LinkedIn caption (TextOutput
     shape) plus the matching card nested under `card` (CardOutput shape). The
-    card image is null until attached via PATCH — which targets `output.card`."""
+    card image is null until attached via PATCH, which targets `output.card`."""
     return {
         **parse_post(caption),
         "card": build_card_output(template_id, extracted),

@@ -11,7 +11,7 @@ from app.models.generation import CardTemplate
 
 class BrandExtractResponse(BaseModel):
     """A *proposed* brand profile inferred from an uploaded image (Phase 4c).
-    Returned for client review; never persisted directly — the user accepts it
+    Returned for client review; never persisted directly: the user accepts it
     into the brand editor, which saves via the existing brand PATCH."""
 
     colors: list[BrandColor] = Field(default_factory=list)

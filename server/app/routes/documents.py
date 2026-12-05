@@ -1,15 +1,15 @@
 """Document routes (Phase 2).
 
 Two surfaces, mirroring the existing generate/serve split:
-  - generate (`/api/workspaces/{id}/generate/document`) — SSE: stream the draft as
+  - generate (`/api/workspaces/{id}/generate/document`), SSE: stream the draft as
     prose, resolve the typed `DocumentModel` via structured output, build the branded files,
     persist, then emit the format keys. Same `{text} → {meta} → [DONE]` frame shape
     as /text and /card; same hybrid retrieval and same empty-corpus block.
-  - download (`/api/workspaces/{id}/generations/{gid}/download/{fmt}`) — auth-gated,
+  - download (`/api/workspaces/{id}/generations/{gid}/download/{fmt}`): auth-gated,
     ownership-checked file download. The storage key is rebuilt server-side from
     (workspace, generation, format), never trusted from the stored value.
 
-NOTE: no `from __future__ import annotations` — see generate.py; slowapi's
+NOTE: no `from __future__ import annotations` (see generate.py); slowapi's
 @limiter.limit wrapper + ForwardRef annotations would 422 request bodies.
 """
 import asyncio
@@ -36,6 +36,7 @@ from app.services.ai_service import (
     document_copy_line,
     document_sections_line,
 )
+from app.services.scope_guard import screen_off_brief
 from app.services.storage_service import (
     build_document_key,
     build_document_prefix,
@@ -115,7 +116,9 @@ async def generate_document(
             parts: list[str] = []
             # aclosing: a disconnect at a yield closes the model stream at once, first.
             async with aclosing(
-                service.stream_document(copy_system, copy_user, line=action.lines[0])
+                screen_off_brief(
+                    service.stream_document(copy_system, copy_user, line=action.lines[0])
+                )
             ) as stream:
                 async for delta in stream:
                     parts.append(delta)

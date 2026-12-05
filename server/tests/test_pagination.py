@@ -1,4 +1,4 @@
-"""Phase 6 PR-A — pagination of History/Assets lists."""
+"""Phase 6 PR-A: pagination of History/Assets lists."""
 import pytest
 import pytest_asyncio
 from bson import ObjectId

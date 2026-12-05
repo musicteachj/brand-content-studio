@@ -203,7 +203,7 @@ async def test_delete_exemplar_pulls_and_removes_bytes(ex_client, test_db):
 
 @pytest.mark.asyncio
 async def test_service_enforces_cap_atomically(test_db, monkeypatch):
-    """The cap is enforced by the service write, not just the route pre-check —
+    """The cap is enforced by the service write, not just the route pre-check:
     a direct caller can't exceed it (ARCH-05)."""
     monkeypatch.setattr(settings, "database_name", TEST_DB_NAME)
     await _seed(test_db)

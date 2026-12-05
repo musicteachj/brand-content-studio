@@ -12,7 +12,7 @@ that was cut off. The SSE plumbing (framing, the redacted error frame, the termi
 `[DONE]`) lives in `utils/sse.py`; each route provides only a domain event generator
 that yields `{"text"|"error"|"meta": ...}` dicts.
 
-NOTE: no `from __future__ import annotations` here — it turns route annotations
+NOTE: no `from __future__ import annotations` here: it turns route annotations
 into ForwardRefs that FastAPI can't resolve through slowapi's @limiter.limit
 wrapper (bodies would 422). Keep annotations concrete in rate-limited routes."""
 from collections.abc import AsyncGenerator
@@ -45,6 +45,7 @@ from app.services.ai_service import (
     parse_post,
     text_line,
 )
+from app.services.scope_guard import screen_off_brief
 from app.utils.dependencies import (
     ensure_ready_corpus,
     get_current_user,
@@ -90,7 +91,9 @@ async def generate_text(
         try:
             parts: list[str] = []
             # aclosing: a disconnect at a yield closes the model stream at once, first.
-            async with aclosing(service.stream_text(system, user, line=action.lines[0])) as stream:
+            async with aclosing(
+                screen_off_brief(service.stream_text(system, user, line=action.lines[0]))
+            ) as stream:
                 async for delta in stream:
                     parts.append(delta)
                     yield {"text": delta}
@@ -165,7 +168,9 @@ async def generate_card(
         try:
             parts: list[str] = []
             async with aclosing(
-                service.stream_copy(copy_system, copy_user, line=action.lines[0])
+                screen_off_brief(
+                    service.stream_copy(copy_system, copy_user, line=action.lines[0])
+                )
             ) as stream:
                 async for delta in stream:
                     parts.append(delta)
@@ -257,7 +262,9 @@ async def generate_post(
             parts: list[str] = []
             # 1) Stream the caption (a full LinkedIn post) for the live typing effect.
             async with aclosing(
-                service.stream_text(caption_system, caption_user, line=action.lines[0])
+                screen_off_brief(
+                    service.stream_text(caption_system, caption_user, line=action.lines[0])
+                )
             ) as stream:
                 async for delta in stream:
                     parts.append(delta)

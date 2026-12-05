@@ -1,5 +1,5 @@
 // The branded document, rendered as "paper" in the workspace's own colors and
-// fonts — the same structured model the server pours into the .docx / PDF, so
+// fonts: the same structured model the server pours into the .docx / PDF, so
 // the preview reads like the file (preview == file). Brand colors arrive as data
 // (inline styles, like the card preview); app chrome never leaks in (DESIGN §7).
 import { useEffect } from "react";

@@ -73,7 +73,7 @@ afterEach(() => {
   exportState.pngError = null;
 });
 
-describe("CardPreview — remove image (ARCH-04)", () => {
+describe("CardPreview: remove image (ARCH-04)", () => {
   it("shows a Remove control when an image is present and calls onClearImage", () => {
     const { onClearImage } = render({ hasImage: true });
     const remove = buttonWith("remove");

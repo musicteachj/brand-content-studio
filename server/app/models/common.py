@@ -1,6 +1,6 @@
 """Shared model pieces: brand profile + Mongo doc serialization helpers.
 
-The app follows the EMS convention — models carry no `_id`; routes/services
+The app follows the EMS convention: models carry no `_id`; routes/services
 serialize Mongo's ObjectId to a `str` `id` on the way out.
 """
 from __future__ import annotations
@@ -55,7 +55,7 @@ class BrandExemplar(BaseModel):
 
 class BrandImage(BaseModel):
     """A reusable image the owner saved to the workspace's brand-image library,
-    pickable as a card picture from the image picker (no model involvement —
+    pickable as a card picture from the image picker (no model involvement,
     distinct from `BrandExemplar`, which steers generation via a style note)."""
 
     id: str
@@ -67,7 +67,7 @@ class BrandImage(BaseModel):
 class UploadedFont(BaseModel):
     """A `.ttf` the owner uploaded; usable as a brand font (`fonts.{heading,body,
     mono}` by family name) with full parity on cards + embedded in PDFs. The
-    `family` is the user-given label — also the handle for @font-face / Satori /
+    `family` is the user-given label: also the handle for @font-face / Satori /
     ReportLab (no font parsing)."""
 
     id: str
@@ -77,7 +77,7 @@ class UploadedFont(BaseModel):
 
 
 class CardPreset(BaseModel):
-    """A named, reusable card *look* — the two per-card knobs (template + accent).
+    """A named, reusable card *look*: the two per-card knobs (template + accent).
     Fonts/non-accent colors are workspace-global, so they're not part of a preset;
     the copy/brief/image are per-card. Applied from the card generate flow, managed
     in Settings (Phase 5 PR-B)."""
@@ -96,8 +96,8 @@ class CardPreset(BaseModel):
 
 
 class BrandProfile(BaseModel):
-    """Workspace brand identity. These fonts/colors drive the card preview —
-    never the app's own Folio chrome (DESIGN.md §7)."""
+    """Workspace brand identity. These fonts/colors drive the card preview,
+    not the app's own Folio chrome (DESIGN.md §7)."""
 
     colors: list[BrandColor] = Field(default_factory=list)
     accent_hex: str | None = None  # optional UI tint, cosmetic only

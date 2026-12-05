@@ -2,10 +2,10 @@
 
 Server-proxied so the access key never reaches the client (ARCHITECTURE gotcha #4).
 Two license obligations are handled here:
-  1. Attribution is normalized onto every result and is non-optional — the picker
+  1. Attribution is normalized onto every result and is non-optional: the picker
      and the card both render "Photo by X on Unsplash".
   2. The download-tracking endpoint is fired when a photo is selected (not on
-     search) — required by the Unsplash API guidelines.
+     search): required by the Unsplash API guidelines.
 
 UTM params are appended to author/source links per the attribution guidelines.
 
@@ -147,7 +147,7 @@ async def search(query: str, page: int = 1) -> UnsplashSearchResponse:
 async def track_download(download_location: str) -> None:
     """Fire the Unsplash download-tracking endpoint on selection (license
     requirement). The `download_location` URL already carries Unsplash's own
-    signed params; we only append the Client-ID. Best-effort — failures here must
+    signed params; we only append the Client-ID. Best-effort: failures here must
     not block the user's selection, so the caller swallows errors.
 
     SECURITY: `download_location` arrives from the client, so it is validated to

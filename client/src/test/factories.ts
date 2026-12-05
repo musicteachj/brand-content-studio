@@ -18,7 +18,7 @@ export function makeBrandProfile(overrides: Partial<BrandProfile> = {}): BrandPr
   };
 }
 
-/** A complete Generation for tests/MSW handlers — same rationale as makeBrandProfile:
+/** A complete Generation for tests/MSW handlers; same rationale as makeBrandProfile:
  *  a new required field on Generation breaks this file only. */
 export function makeGeneration(overrides: Partial<Generation> = {}): Generation {
   return {

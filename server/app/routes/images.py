@@ -1,12 +1,12 @@
 """Image routes.
 
 Two surfaces (ARCHITECTURE §6):
-  - global (`/api/images/...`)            — Unsplash search proxy + download tracking
-  - workspace (`/api/workspaces/{id}/images/...`) — user upload + serving uploaded bytes
+  - global (`/api/images/...`): Unsplash search proxy + download tracking
+  - workspace (`/api/workspaces/{id}/images/...`): user upload + serving uploaded bytes
 
 The Unsplash access key never leaves the server. Uploads are untrusted: the
 content type is allow-listed, size-capped, and the storage key is derived
-server-side (never from the raw filename) — the same defenses as asset upload.
+server-side (never from the raw filename): the same defenses as asset upload.
 Unsplash search and tracking are limited per IP: the key's hourly quota is shared.
 
 NOTE: no `from __future__ import annotations` here: slowapi's @limiter.limit wrapper
@@ -38,9 +38,9 @@ from app.utils.ratelimit import RATE_LIMIT_UNSPLASH, limiter
 
 logger = logging.getLogger(__name__)
 
-# Global (auth-only) router — mounted at /api/images
+# Global (auth-only) router: mounted at /api/images
 router = APIRouter()
-# Workspace-scoped router — mounted at /api/workspaces/{workspace_id}/images
+# Workspace-scoped router: mounted at /api/workspaces/{workspace_id}/images
 ws_router = APIRouter()
 
 
@@ -72,10 +72,10 @@ async def unsplash_track(
     _: object = Depends(get_current_user),
 ):
     """Fire Unsplash's download-tracking endpoint on selection (license
-    requirement). Best-effort — a tracking failure must not block selection."""
+    requirement). Best-effort: a tracking failure must not block selection."""
     try:
         await unsplash_service.track_download(payload.download_location)
-    except Exception:  # noqa: BLE001, S110 — best-effort, never surface to the user
+    except Exception:  # noqa: BLE001, S110 (best-effort, never surface to the user)
         pass
 
 
