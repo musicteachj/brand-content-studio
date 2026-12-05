@@ -103,15 +103,28 @@ async def _run() -> list[Call]:
             for i, brief in enumerate(BRIEFS):
                 call = await _one(client, arm, i, brief, cache=cache)
                 calls.append(call)
-                print(
-                    f"{arm:9} brief {i + 1}: ttft {call.ttft_ms} ms, input {call.input_tokens}, "
-                    f"write {call.cache_write_tokens}, read {call.cache_read_tokens}, "
-                    f"${call.cost_micros / 1e6:.4f}",
-                    flush=True,
-                )
+                print(progress_line(call), flush=True)
     finally:
         await close_ai_clients()
     return calls
+
+
+def show(n: int | None) -> str:
+    """A token count, or "n/a" when the API didn't report one."""
+    return "n/a" if n is None else str(n)
+
+
+def ms(value: int | None) -> str:
+    """A time in milliseconds, or "n/a" when nothing streamed."""
+    return "n/a" if value is None else f"{value} ms"
+
+
+def progress_line(c: Call) -> str:
+    return (
+        f"{c.arm:9} brief {c.brief}: ttft {ms(c.ttft_ms)}, input {show(c.input_tokens)}, "
+        f"write {show(c.cache_write_tokens)}, read {show(c.cache_read_tokens)}, "
+        f"${c.cost_micros / 1e6:.4f}"
+    )
 
 
 def _input_cost_micros(c: Call, model: str) -> float:
@@ -139,12 +152,9 @@ def render_report(calls: list[Call], *, model: str) -> str:
         "| Arm | Brief | Time to first text | Input | Cache write | Cache read | Output | Cost |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    def show(n: int | None) -> str:
-        return "n/a" if n is None else str(n)
-
     for c in calls:
         lines.append(
-            f"| {c.arm} | {c.brief} | {c.ttft_ms} ms | {show(c.input_tokens)} | "
+            f"| {c.arm} | {c.brief} | {ms(c.ttft_ms)} | {show(c.input_tokens)} | "
             f"{show(c.cache_write_tokens)} | {show(c.cache_read_tokens)} | "
             f"{show(c.output_tokens)} | ${c.cost_micros / 1e6:.4f} |"
         )
@@ -161,7 +171,7 @@ def render_report(calls: list[Call], *, model: str) -> str:
         summary.append(
             f"- **{arm}:** input-side cost {input_cost}, "
             f"total ${sum(c.cost_micros for c in r) / 1e6:.4f}, "
-            f"median time to first text {statistics.median(ttfts) if ttfts else 'n/a'} ms"
+            f"median time to first text {ms(round(statistics.median(ttfts))) if ttfts else 'n/a'}"
         )
     lines += ["", *summary, ""]
     return "\n".join(lines)
@@ -200,19 +210,29 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps([asdict(c) for c in calls], indent=2) + "\n", encoding="utf-8"
     )
     code = verdict(calls)
-    messages = {
-        0: "the cached arm read from the cache",
-        1: "the cached arm never read from the cache",
-        3: "the API gave no token counts, so whether the cache was read is unknown",
-    }
-    print(f"report: {stem.with_suffix('.md')}; {messages[code]}", file=sys.stderr if code else sys.stdout)
+    print(f"report: {stem.with_suffix('.md')}; {verdict_message(calls)}", file=sys.stderr if code else sys.stdout)
     return code
+
+
+def verdict_message(calls: list[Call]) -> str:
+    """Why `verdict` came out as it did, in plain words."""
+    code = verdict(calls)
+    if code == 0:
+        return "the cached arm read from the cache"
+    if code == 1:
+        return "the cached arm never read from the cache"
+    if len([c for c in calls if c.arm == "cached"]) < 2:
+        return "fewer than two cached calls ran, so nothing could have read the cache"
+    return "the API gave no token counts, so whether the cache was read is unknown"
 
 
 def verdict(calls: list[Call]) -> int:
     """0 when a later cached call read from the cache, 1 when every later cached call
-    reported zero reads, 3 (unknown) when none proves a read and some gave no counts."""
+    reported zero reads, 3 (unknown) when none proves a read and some gave no counts, or when
+    fewer than two cached calls ran."""
     later = [c for c in calls if c.arm == "cached"][1:]
+    if not later:
+        return 3  # fewer than two cached calls: nothing could have read the cache
     if any((c.cache_read_tokens or 0) > 0 for c in later):
         return 0
     return 3 if any(c.cache_read_tokens is None for c in later) else 1

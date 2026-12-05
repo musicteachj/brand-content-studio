@@ -82,12 +82,17 @@ async def test_pinned_chunks_are_the_same_set_whatever_order_the_store_returns(m
     ]
     calls = {"n": 0}
 
-    async def shuffled(namespace, kinds, limit=8):
+    async def shuffled(namespace, kinds, limit=8, with_text=True):
         calls["n"] += 1
         ordered = chunks if calls["n"] % 2 else list(reversed(chunks))
-        return [dict(c, score=1.0) for c in ordered][:limit]
+        return [dict(c, score=1.0, text="" if not with_text else c["text"]) for c in ordered][:limit]
+
+    async def by_ids(namespace, ids):
+        by = {c["id"]: c for c in chunks}
+        return [dict(by[i], score=1.0) for i in ids if i in by]
 
     monkeypatch.setattr(store, "get_by_kinds", shuffled)
+    monkeypatch.setattr(store, "get_by_ids", by_ids)
     a = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
     b = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
     assert [c["id"] for c in a.pinned_chunks] == [c["id"] for c in b.pinned_chunks]
@@ -104,19 +109,29 @@ async def test_a_long_pillars_doc_never_crowds_out_the_voice_guide(monkeypatch):
     pillars = [{"id": f"p:{i}", "text": f"pillar {i}", "metadata": {"asset_kind": "pillars", "filename": "p.md", "chunk_index": i}} for i in range(20)]
     voice = [{"id": f"v:{i}", "text": f"voice {i}", "metadata": {"asset_kind": "voice", "filename": "v.md", "chunk_index": i}} for i in range(3)]
 
-    async def get_by_kinds(namespace, kinds, limit=8):
-        # Fetch up to the safety cap, so below it the pick never depends on store order.
-        from app.services.retrieval_service import PINNED_FETCH_CAP
+    fetched_text_for: list[str] = []
 
-        assert limit == PINNED_FETCH_CAP
-        return [dict(c, score=1.0) for c in pillars + voice]
+    async def get_by_kinds(namespace, kinds, limit=8, with_text=True):
+        # Every pinned chunk's metadata, no text, up to the safety cap.
+        from app.services.retrieval_service import PINNED_META_CAP
+
+        assert with_text is False and limit == PINNED_META_CAP
+        return [dict(c, score=1.0, text="") for c in pillars + voice]
+
+    async def by_ids(namespace, ids):
+        fetched_text_for.extend(ids)
+        by = {c["id"]: c for c in pillars + voice}
+        return [dict(by[i], score=1.0) for i in ids if i in by]
 
     monkeypatch.setattr(store, "get_by_kinds", get_by_kinds)
+    monkeypatch.setattr(store, "get_by_ids", by_ids)
     result = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
     kinds = [c["metadata"]["asset_kind"] for c in result.pinned_chunks]
     assert len(kinds) == PINNED_LIMIT
     assert kinds.count("voice") == 3  # all of the short voice guide
     assert kinds.count("pillars") == PINNED_LIMIT - 3
+    assert len(fetched_text_for) == PINNED_LIMIT  # text only for the chunks kept
+    assert all(c["text"] for c in result.pinned_chunks)
 
 
 def test_each_pinned_document_gets_its_turn():
@@ -131,3 +146,76 @@ def test_each_pinned_document_gets_its_turn():
     assert files.count("b-voice.md") == 2  # the short voice doc isn't crowded out by the long one
     assert files.count("p.md") == 4 and files.count("a-voice.md") == 2
     assert pick_pinned(list(reversed(chunks)), limit=8) == picked  # input order never matters
+
+
+def test_two_documents_with_the_same_filename_each_get_their_turn():
+    from app.services.retrieval_service import pick_pinned
+
+    def doc(asset, n):
+        return [{"id": f"{asset}:{i}", "text": "t", "metadata": {"asset_kind": "voice", "asset_id": asset, "filename": "brand-voice.md", "chunk_index": i}} for i in range(n)]
+
+    def other(n):
+        return [{"id": f"tone:{i}", "text": "t", "metadata": {"asset_kind": "voice", "asset_id": "tone", "filename": "tone.md", "chunk_index": i}} for i in range(n)]
+
+    picked = pick_pinned(doc("old", 10) + doc("new", 10) + other(10), limit=6)
+    assets = [c["metadata"]["asset_id"] for c in picked]
+    assert assets.count("old") == 2 and assets.count("new") == 2 and assets.count("tone") == 2
+    # Rendered with each document's chunks together, not interleaved across documents.
+    same_name = [c["id"] for c in picked if c["metadata"]["filename"] == "brand-voice.md"]
+    assert same_name == ["new:0", "new:1", "old:0", "old:1"]
+
+
+@pytest.mark.asyncio
+async def test_a_chunk_deleted_between_the_two_reads_is_replaced(monkeypatch):
+    from app.services.retrieval_service import PINNED_LIMIT
+    from tests.fakes import FakeVectorStore
+
+    store = FakeVectorStore()
+    chunks = [{"id": f"v:{i}", "text": f"voice {i}", "metadata": {"asset_kind": "voice", "asset_id": "v", "filename": "v.md", "chunk_index": i}} for i in range(PINNED_LIMIT + 4)]
+    gone = {"v:0", "v:1"}  # deleted right after the first metadata read
+    reads = {"n": 0}
+
+    async def get_by_kinds(namespace, kinds, limit=8, with_text=True):
+        reads["n"] += 1
+        live = chunks if reads["n"] == 1 else [c for c in chunks if c["id"] not in gone]
+        return [dict(c, score=1.0, text="") for c in live][: limit or None]
+
+    async def by_ids(namespace, ids):
+        by = {c["id"]: c for c in chunks if c["id"] not in gone}
+        return [dict(by[i], score=1.0) for i in ids if i in by]
+
+    monkeypatch.setattr(store, "get_by_kinds", get_by_kinds)
+    monkeypatch.setattr(store, "get_by_ids", by_ids)
+    result = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
+    ids = [c["id"] for c in result.pinned_chunks]
+    assert len(ids) == PINNED_LIMIT and not gone & set(ids)
+
+
+@pytest.mark.asyncio
+async def test_a_whole_document_deleted_between_the_reads_is_replaced(monkeypatch):
+    from app.services.retrieval_service import PINNED_LIMIT
+    from tests.fakes import FakeVectorStore
+
+    store = FakeVectorStore()
+
+    def doc(kind, asset, n):
+        return [{"id": f"{asset}:{i}", "text": f"{asset} {i}", "metadata": {"asset_kind": kind, "asset_id": asset, "filename": f"{asset}.md", "chunk_index": i}} for i in range(n)]
+
+    chunks = doc("voice", "A", 20) + doc("pillars", "B", 20) + doc("voice", "C", 20)
+    deleted_asset = "A"  # the owner deletes all of A right after the first metadata read
+    reads = {"n": 0}
+
+    async def get_by_kinds(namespace, kinds, limit=8, with_text=True):
+        reads["n"] += 1
+        live = chunks if reads["n"] == 1 else [c for c in chunks if c["metadata"]["asset_id"] != deleted_asset]
+        return [dict(c, score=1.0, text="") for c in live]
+
+    async def by_ids(namespace, ids):
+        by = {c["id"]: c for c in chunks if c["metadata"]["asset_id"] != deleted_asset}
+        return [dict(by[i], score=1.0) for i in ids if i in by]
+
+    monkeypatch.setattr(store, "get_by_kinds", get_by_kinds)
+    monkeypatch.setattr(store, "get_by_ids", by_ids)
+    result = await retrieval_service.retrieve(store, NS_A, "brief", k=3, line=NullLine())
+    assets = {c["metadata"]["asset_id"] for c in result.pinned_chunks}
+    assert len(result.pinned_chunks) == PINNED_LIMIT and "A" not in assets

@@ -7,7 +7,8 @@ kept: no brief, no session, no workspace. Events expire after `RETENTION` (a TTL
 
 Outcomes: `complete`; `off_brief` (the scope guard set the brief aside); `declined` (the
 model refused); `unavailable` (the provider was down or the stream ran past its deadline);
-`error` (anything else, including an empty reply); `left` (the visitor closed the stream).
+`error` (anything else, including an empty reply); `left` (the stream ended early: the
+visitor closed it, or the server restarted during a deploy).
 Times are measured on the server from when the route starts its work (after the sign-in
 and workspace checks), so the retrieval and the ledger reservation count toward the time to
 first text. Costs come from the ledger lines: a generation cut short counts at its reserved
@@ -48,8 +49,8 @@ WINDOW_DAYS = 30
 # The latency and cost percentiles sample at most this many completed generations, newest
 # first; the counts and the total cost always cover the whole window.
 MAX_EVENTS = 20_000
-# The longest the end of a stream waits for its metrics insert; past it the event is dropped,
-# so a slow database never holds the visitor's final frame.
+# The longest the end of a stream waits for its metrics insert. Past it the stream stops
+# waiting, so a slow database never holds the visitor's final frame (the insert may still land).
 RECORD_TIMEOUT_S = 2.0
 _INDEX_OPTIONS_CONFLICT = 85
 

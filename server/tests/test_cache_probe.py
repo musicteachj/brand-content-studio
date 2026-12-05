@@ -68,3 +68,27 @@ def test_known_cache_reads_pass_even_if_one_call_lacks_counts(tmp_path, monkeypa
     assert cache_probe.verdict(calls) == 0
     assert cache_probe.verdict(calls[:2] + calls[3:]) == 3  # nothing proves a read: unknown
     assert cache_probe.verdict([*calls[:2], Call("cached", 2, 800, 4400, 0, 0, 300, 9_000)]) == 1
+
+
+def test_the_progress_line_matches_the_report_wording():
+    line = cache_probe.progress_line(Call("cached", 2, 800, None, None, None, None, 5_000))
+    assert "input n/a, write n/a, read n/a" in line and "None" not in line
+
+
+def test_one_cached_call_is_unknown_not_a_failure():
+    calls = [Call("uncached", 1, 1000, 4400, 0, 0, 300, 10_000), Call("cached", 1, 900, 1000, 3400, 0, 300, 12_000)]
+    assert cache_probe.verdict(calls) == 3
+
+
+def test_a_missing_time_to_first_text_reads_n_a():
+    call = Call("cached", 1, None, 900, 0, 3400, 200, 6_000)
+    assert "ttft n/a," in cache_probe.progress_line(call)
+    report = render_report([call], model="claude-sonnet-5-5")
+    assert "| cached | 1 | n/a | 900 |" in report and "None" not in report
+
+
+def test_fewer_than_two_cached_calls_gives_its_own_reason():
+    one = [Call("cached", 1, 900, 1000, 3400, 0, 300, 12_000)]
+    assert "fewer than two cached calls" in cache_probe.verdict_message(one)
+    unknown = one + [Call("cached", 2, 800, None, None, None, None, 5_000)]
+    assert "no token counts" in cache_probe.verdict_message(unknown)

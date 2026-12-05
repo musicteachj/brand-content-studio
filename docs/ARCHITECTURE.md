@@ -82,7 +82,8 @@ class RetrievedChunk(TypedDict):
 class VectorStore(Protocol):
     async def upsert_chunks(self, workspace_id: str, chunks: list[Chunk], embeddings: list[list[float]]) -> int: ...  # the store never embeds
     async def query(self, workspace_id: str, query: str, query_embedding: list[float], k: int = 6) -> list[RetrievedChunk]: ...
-    async def get_by_kinds(self, workspace_id: str, kinds: list[str], limit: int = 8) -> list[RetrievedChunk]: ...  # pinned fundamentals
+    async def get_by_kinds(self, workspace_id: str, kinds: list[str], limit: int | None = 8, with_text: bool = True) -> list[RetrievedChunk]: ...  # pinned fundamentals; with_text=False reads metadata only
+    async def get_by_ids(self, workspace_id: str, ids: list[str]) -> list[RetrievedChunk]: ...  # the chosen pinned chunks' text, in the order asked
     async def count(self, workspace_id: str) -> int: ...
     async def delete_workspace(self, workspace_id: str) -> None: ...
     async def delete_asset(self, workspace_id: str, asset_id: str) -> None: ...
@@ -117,9 +118,10 @@ upload (multipart) → validate type/size → store raw (StorageBackend) → cre
 ### Text post (Phase 1a — proves the loop)
 ```
 POST /workspaces/{id}/generate/text {brief, tone?, length?}   → text/event-stream
-  retrieve (concurrently): get_by_kinds(workspace_id, ["voice","pillars"], limit=16)  +  embed(brief) → query(workspace_id, k=6)
+  retrieve (concurrently): get_by_kinds(workspace_id, ["voice","pillars"], with_text=False) → pick 16 (kinds, then documents, take turns) → get_by_ids(those 16)
+                           +  embed(brief) → query(workspace_id, k=6)
             → pinned chunks first, then semantic hits by score, de-duplicated
-  prompt: system (brand ghostwriter rules + voice_summary) + user (brief + <brand_context> tagged by source)
+  prompt: system (brand ghostwriter rules + voice_summary + <brand_fundamentals>, a cached prefix) + user (brief + <brand_context> tagged by source)
   stream Claude → {text} frames … terminal {meta: retrieval} … [DONE]
   persist generation {type:text, output:{post_text, hashtags, char_count}, retrieved_chunk_ids, retrieval_meta}
 ```

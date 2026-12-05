@@ -22,10 +22,9 @@ PINNED_KINDS = ["voice", "pillars"]
 # across the kinds and, within a kind, across documents), so a long pillars or voice document
 # can't crowd out the others; this is only the cap on that pick.
 PINNED_LIMIT = 16
-# A safety cap on how many pinned chunks are fetched to choose from (only a workspace's owner
-# can upload). Below it the pick is the same on every request whatever the store's order;
-# above it, Chroma's unpromised order decides which ones are considered.
-PINNED_FETCH_CAP = 1000
+# A safety cap on the pinned metadata read (ids and metadata only, no text, so it stays
+# cheap). Only a workspace's owner can upload; this keeps a pathological corpus bounded.
+PINNED_META_CAP = 10_000
 PREVIEW_CHARS = 240
 
 
@@ -85,8 +84,9 @@ def pick_pinned(chunks: list[RetrievedChunk], limit: int = PINNED_LIMIT) -> list
     by_kind: dict[str, dict[str, list[RetrievedChunk]]] = {}
     for chunk in sorted(chunks, key=pinned_sort_key):
         meta = chunk.get("metadata") or {}
-        kind, filename = str(meta.get("asset_kind", "")), str(meta.get("filename", ""))
-        by_kind.setdefault(kind, {}).setdefault(filename, []).append(chunk)
+        kind = str(meta.get("asset_kind", ""))
+        # A document is its asset; two uploads with the same filename are still two.
+        by_kind.setdefault(kind, {}).setdefault(_document(chunk), []).append(chunk)
     queues = [_interleave(list(by_kind[k].values())) for k in sorted(by_kind, key=_kind_rank)]
     picked: list[RetrievedChunk] = []
     while len(picked) < limit and any(queues):
@@ -94,6 +94,33 @@ def pick_pinned(chunks: list[RetrievedChunk], limit: int = PINNED_LIMIT) -> list
             if queue and len(picked) < limit:
                 picked.append(queue.pop(0))
     return sorted(picked, key=pinned_sort_key)
+
+
+async def _pinned(store: VectorStore, namespace: str) -> list[RetrievedChunk]:
+    """The pinned voice and pillars for the prompt: their metadata is read (no text, up to
+    `PINNED_META_CAP`), the fixed fair pick is made, and only the chosen chunks' text is
+    fetched. Below the cap the pick is the same on every request whatever the store's order;
+    above it, the store's (unpromised) order decides which chunks are considered. If a chosen
+    chunk vanished between the two reads (an asset deleted or re-ingested meanwhile), the
+    metadata is read again and the pick made once more, so a deleted document is left out
+    and a re-ingested one's new chunks are used."""
+    picked: list[RetrievedChunk] = []
+    found: dict[str, RetrievedChunk] = {}
+    for _ in range(2):  # a second pass, on a fresh read, if chunks vanished in between
+        candidates = await store.get_by_kinds(
+            namespace, PINNED_KINDS, limit=PINNED_META_CAP, with_text=False
+        )
+        picked = pick_pinned(candidates)
+        found = {c["id"]: c for c in await store.get_by_ids(namespace, [c["id"] for c in picked])}
+        if len(found) == len(picked):
+            break
+    return [found[c["id"]] for c in picked if c["id"] in found]
+
+
+def _document(chunk: RetrievedChunk) -> str:
+    """Which document a chunk belongs to: its asset, or its filename when it has no asset id."""
+    meta = chunk.get("metadata") or {}
+    return str(meta.get("asset_id") or meta.get("filename", ""))
 
 
 def _interleave(groups: list[list[RetrievedChunk]]) -> list[RetrievedChunk]:
@@ -121,15 +148,12 @@ async def retrieve(
         return await store.query(namespace, query, vector, k=k)
 
     fundamentals, semantic = await asyncio.gather(
-        # Every pinned chunk, so the store's own order (which Chroma doesn't promise) can't
-        # change which ones are kept, and so the cached prompt.
-        store.get_by_kinds(namespace, PINNED_KINDS, limit=PINNED_FETCH_CAP),
+        _pinned(store, namespace),
         _semantic(),
     )
 
     # Pinned fundamentals first (a fair, fixed pick of PINNED_LIMIT), then semantic hits by
     # descending score, deduped.
-    fundamentals = pick_pinned(fundamentals)
     pinned_ids = {c["id"] for c in fundamentals}
     ordered: list[RetrievedChunk] = list(fundamentals)
     seen = set(pinned_ids)
