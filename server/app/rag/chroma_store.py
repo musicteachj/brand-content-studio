@@ -9,9 +9,27 @@ scale. Chroma's client is sync, so each operation runs in a worker thread.
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 from app.config import settings
 from app.rag.vector_store import Chunk, RetrievedChunk
+
+
+def _pinned_rows(res: Any, *, with_text: bool) -> list[RetrievedChunk]:
+    """Rows from a Chroma `get`, as pinned chunks (score 1.0: always included, not a
+    similarity hit)."""
+    ids = res.get("ids") or []
+    docs = (res.get("documents") or []) if with_text else []
+    metas = res.get("metadatas") or []
+    return [
+        {
+            "id": _id,
+            "text": docs[i] if with_text else "",
+            "score": 1.0,
+            "metadata": metas[i] or {},
+        }
+        for i, _id in enumerate(ids)
+    ]
 
 
 class ChromaStore:
@@ -79,9 +97,13 @@ class ChromaStore:
         return await asyncio.to_thread(_do)
 
     async def get_by_kinds(
-        self, workspace_id: str, kinds: list[str], limit: int | None = 8
+        self,
+        workspace_id: str,
+        kinds: list[str],
+        limit: int | None = 8,
+        with_text: bool = True,
     ) -> list[RetrievedChunk]:
-        """`limit=None` returns every matching chunk."""
+        """`limit=None` returns every matching chunk; `with_text=False` reads metadata only."""
         if not kinds:
             return []
 
@@ -90,22 +112,21 @@ class ChromaStore:
             res = col.get(
                 where={"asset_kind": {"$in": kinds}},
                 limit=limit,
-                include=["documents", "metadatas"],
+                include=["documents", "metadatas"] if with_text else ["metadatas"],
             )
-            ids = res.get("ids") or []
-            docs = res.get("documents") or []
-            metas = res.get("metadatas") or []
-            out: list[RetrievedChunk] = []
-            for i, _id in enumerate(ids):
-                out.append(
-                    {
-                        "id": _id,
-                        "text": docs[i],
-                        "score": 1.0,  # pinned: always included, not a similarity hit
-                        "metadata": metas[i] or {},
-                    }
-                )
-            return out
+            return _pinned_rows(res, with_text=with_text)
+
+        return await asyncio.to_thread(_do)
+
+    async def get_by_ids(self, workspace_id: str, ids: list[str]) -> list[RetrievedChunk]:
+        if not ids:
+            return []
+
+        def _do() -> list[RetrievedChunk]:
+            col = self._collection(workspace_id)
+            res = col.get(ids=list(ids), include=["documents", "metadatas"])
+            by_id = {c["id"]: c for c in _pinned_rows(res, with_text=True)}
+            return [by_id[i] for i in ids if i in by_id]
 
         return await asyncio.to_thread(_do)
 
