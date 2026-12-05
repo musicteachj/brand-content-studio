@@ -211,12 +211,18 @@ export function StartPage() {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto w-full max-w-6xl px-6 py-6 sm:px-10">
+        <div className="mx-auto flex w-full max-w-6xl gap-6 px-6 py-6 sm:px-10">
           <Link
             to="/privacy"
             className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             Privacy and terms
+          </Link>
+          <Link
+            to="/metrics"
+            className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Live AI metrics
           </Link>
         </div>
       </footer>

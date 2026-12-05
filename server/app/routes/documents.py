@@ -4,7 +4,7 @@ Two surfaces, mirroring the existing generate/serve split:
   - generate (`/api/workspaces/{id}/generate/document`), SSE: stream the draft as
     prose, resolve the typed `DocumentModel` via structured output, build the branded files,
     persist, then emit the format keys. Same `{text} → {meta} → [DONE]` frame shape
-    as /text and /card; same hybrid retrieval and same empty-corpus block.
+    as /text and /card; same pinned + semantic retrieval and same empty-corpus block.
   - download (`/api/workspaces/{id}/generations/{gid}/download/{fmt}`): auth-gated,
     ownership-checked file download. The storage key is rebuilt server-side from
     (workspace, generation, format), never trusted from the stored value.
@@ -14,6 +14,7 @@ NOTE: no `from __future__ import annotations` (see generate.py); slowapi's
 """
 import asyncio
 import logging
+import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
@@ -36,6 +37,7 @@ from app.services.ai_service import (
     document_copy_line,
     document_sections_line,
 )
+from app.services.generation_metrics import GenerationTracker
 from app.services.scope_guard import screen_off_brief
 from app.services.storage_service import (
     build_document_key,
@@ -82,6 +84,7 @@ async def generate_document(
     model via structured output, render the branded files, and emit their format keys.
     Retrieval, the prompts, and the ledger reservation for both calls come first, before
     the SSE response starts (see generate.py)."""
+    started = time.monotonic()
     ensure_ready_corpus(workspace)
     namespace, brand_profile, voice_summary, _ = build_brand_context(workspace)
     archetype = payload.archetype.value
@@ -94,9 +97,13 @@ async def generate_document(
         db=db,
         visitor_id=ledger_visitor_id(current_user),
     )
-    copy_system = document_prompt.build_copy_system(voice_summary)
+    copy_system = document_prompt.build_copy_system(voice_summary, result.pinned_chunks)
     copy_user = document_prompt.build_copy_user(
-        payload.brief, payload.archetype, payload.tone, result.chunks
+        payload.brief,
+        payload.archetype,
+        payload.tone,
+        result.semantic_chunks,
+        has_fundamentals=bool(result.pinned_chunks),
     )
     fields_system = document_prompt.build_fields_system()
     action = await reserve_action(
@@ -202,7 +209,8 @@ async def generate_document(
         finally:
             await action.finalize()
 
-    return sse_response(produce(), context="document generation", on_close=action.finalize)
+    tracker = GenerationTracker(db=db, kind="document", action=action, started=started)
+    return sse_response(tracker.track(produce()), context="document generation", on_close=tracker.on_close)
 
 
 async def _discard_document(

@@ -28,15 +28,15 @@ CACHE_SECONDS = 30
 # Below the largest generation's reservation left today, say paused rather than let a
 # visitor start something that would be refused. Every action reserves all of its calls up
 # front, so the largest generation is two calls with 8,000 output tokens between them (a
-# document, or a LinkedIn post and its card). 21,500 input tokens covers both prompts at
+# document, or a LinkedIn post and its card). 22,500 input tokens covers both prompts at
 # their worst on the demo corpus: a 2,000-character brief of 4-byte characters (worse than
-# one of tag-like `<a` pairs, which the prompt fence escapes into `&lt;a`), the 10
-# pinned voice and pillar chunks plus the 6 largest others, and the first call's output fed
-# to the second (a LinkedIn post then reserves 122,010 with the SCOPE rule in its system
-# prompt; test_status.py builds it with the real prompt and line helpers). On Sonnet 5.5
-# that comes to $0.123. Filling a template
-# from an uploaded file is sized by that file, so a long one can still be refused; its
-# refusal points at the examples like any other.
+# one of tag-like `<a` pairs, which the prompt fence escapes into `&lt;a`), the 10 pinned
+# voice and pillar chunks in the cached system prompt (reserved at the cache-write price,
+# 1.25x input), the 6 largest other chunks, and the first call's output fed to the second.
+# A LinkedIn post then reserves 124,767; test_status.py builds it with the real prompt and
+# line helpers. On Sonnet 5.5 the threshold comes to $0.125. Filling a template from an
+# uploaded file is sized by that file, so a long one can still be refused; its refusal
+# points at the examples like any other.
 LARGEST_ACTION_OUTPUT_TOKENS = max(
     MAX_TOKENS,
     TEMPLATE_FILL_MAX_TOKENS,
@@ -44,7 +44,7 @@ LARGEST_ACTION_OUTPUT_TOKENS = max(
     MAX_TOKENS + CARD_FIELDS_MAX_TOKENS,
     DOC_COPY_MAX_TOKENS + DOC_SECTIONS_MAX_TOKENS,
 )
-LARGEST_ACTION_INPUT_TOKENS = 21_500
+LARGEST_ACTION_INPUT_TOKENS = 22_500
 
 
 def status_min_room_micros() -> int:

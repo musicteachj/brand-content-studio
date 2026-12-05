@@ -70,14 +70,14 @@ async def test_budget_zero_is_off_and_never_reads_the_database(client, monkeypat
 
 
 def test_the_threshold_is_the_largest_action_on_sonnet():
-    # A document or a LinkedIn post: 8,000 output tokens and up to 21,500 input tokens.
+    # A document or a LinkedIn post: 8,000 output tokens and up to 22,500 input tokens.
     assert status_route.LARGEST_ACTION_OUTPUT_TOKENS == 8_000
-    assert status_route.status_min_room_micros() == 123_000
+    assert status_route.status_min_room_micros() == 125_000
 
 
 def test_the_threshold_follows_the_model_price(monkeypatch):
     monkeypatch.setattr(settings, "ai_model", "claude-opus-5-5")
-    assert status_route.status_min_room_micros() == 246_000
+    assert status_route.status_min_room_micros() == 250_000
 
 
 def _brief_max_length() -> int:
@@ -109,7 +109,8 @@ def _worst_case_context() -> list[dict]:
     pinned = [c for c in by_size if c["metadata"].get("asset_kind") in PINNED_KINDS][:PINNED_LIMIT]
     pinned_ids = {c["id"] for c in pinned}
     others = [c for c in by_size if c["id"] not in pinned_ids][:6]
-    return [dict(c, score=1.0) for c in pinned + others]
+    # As the routes split them: pinned in the cached system prompt, the rest in the user turn.
+    return [dict(c, score=1.0) for c in pinned], [dict(c, score=1.0) for c in others]
 
 
 # Candidate briefs, repeated to the length limit: 4-byte emoji, and tag-like `<a` pairs that
@@ -126,7 +127,7 @@ def _largest_generation_reservation() -> int:
 def _largest_reservation_for(brief: str) -> int:
     """The largest reservation any generation route makes for `brief`, built with the routes'
     own prompt and line helpers and the worst-case retrieved context."""
-    ctx = _worst_case_context()
+    pinned, ctx = _worst_case_context()
     voice = seed_demo.VERDURE_BRAND_PROFILE["voice_summary"]
     guide = build_exemplar_guidance([note for _, _, note in seed_demo._EXEMPLAR_CARDS])
 
@@ -134,14 +135,15 @@ def _largest_reservation_for(brief: str) -> int:
         return sum(line.reserved_micros for line in lines)
 
     text = [
-        total([ai.text_line(text_post.build_system(voice, guide), text_post.build_user(brief, t, n, ctx))])
+        total([ai.text_line(text_post.build_system(voice, guide, pinned), text_post.build_user(brief, t, n, ctx))])
         for t in Tone
         for n in Length
     ]
     card = [
         total([
             ai.card_copy_line(
-                image_card.build_copy_system(voice, guide), image_card.build_copy_user(brief, tpl, t, ctx)
+                image_card.build_copy_system(voice, guide, pinned),
+                image_card.build_copy_user(brief, tpl, t, ctx),
             ),
             ai.card_fields_line(
                 image_card.build_fields_system(),
@@ -155,7 +157,7 @@ def _largest_reservation_for(brief: str) -> int:
     post = [
         total([
             ai.text_line(
-                text_post.build_system(voice, guide),
+                text_post.build_system(voice, guide, pinned),
                 text_post.build_user(brief, t, Length.medium, ctx),
                 purpose="post_caption",
             ),
@@ -172,7 +174,8 @@ def _largest_reservation_for(brief: str) -> int:
     doc = [
         total([
             ai.document_copy_line(
-                document_prompt.build_copy_system(voice), document_prompt.build_copy_user(brief, a, t, ctx)
+                document_prompt.build_copy_system(voice, pinned),
+                document_prompt.build_copy_user(brief, a, t, ctx),
             ),
             ai.document_sections_line(
                 document_prompt.build_fields_system(), document_prompt.build_fields_user(brief, a, "")
@@ -193,8 +196,8 @@ def test_the_threshold_covers_the_largest_real_reservation():
 
 
 async def test_room_under_the_largest_action_is_paused(client, monkeypatch):
-    # Room for a text post ($0.054) but not the largest generation ($0.123): paused.
-    _snapshot(monkeypatch, 1_000_000, 877_001, [])
+    # Room for a text post ($0.054) but not the largest generation ($0.125): paused.
+    _snapshot(monkeypatch, 1_000_000, 875_001, [])
     r = await client.get("/api/status")
     assert r.json()["live_ai_available"] is False
     assert r.json()["live_ai_reason"] == "paused"
@@ -212,7 +215,7 @@ async def test_a_visitor_cap_of_zero_or_less_is_off(client, monkeypatch, cap):
 
 
 async def test_enough_room_is_available(client, monkeypatch):
-    _snapshot(monkeypatch, 1_000_000, 877_000, [])
+    _snapshot(monkeypatch, 1_000_000, 875_000, [])
     r = await client.get("/api/status")
     assert r.json()["live_ai_available"] is True
     assert r.json()["live_ai_reason"] == "available"

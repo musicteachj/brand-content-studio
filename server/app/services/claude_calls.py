@@ -34,7 +34,7 @@ import anthropic
 import anyio
 import httpx
 from anthropic import AsyncAnthropic
-from anthropic.types.beta import BetaMessageParam
+from anthropic.types.beta import BetaMessageParam, BetaTextBlockParam
 
 from app.config import settings
 from app.services.ai_clients import stream_timeout
@@ -86,9 +86,22 @@ def structured_system(system: str, tool: dict[str, Any]) -> str:
     return f"{system}\n\nRespond with JSON only. {tool['description']}"
 
 
-def text_line(purpose: str, *, system: str, user: str, max_tokens: int) -> LineRequest:
-    """The reservation for one `stream_text` call."""
-    return claude_line(purpose, system=system, content=user, max_tokens=max_tokens)
+def text_line(
+    purpose: str, *, system: str, user: str, max_tokens: int, cache_system: bool = False
+) -> LineRequest:
+    """The reservation for one `stream_text` call (pass the same `cache_system`)."""
+    return claude_line(
+        purpose, system=system, content=user, max_tokens=max_tokens, cache_system=cache_system
+    )
+
+
+def system_param(system: str, *, cache: bool) -> str | list[BetaTextBlockParam]:
+    """The `system` request field: a plain string, or one text block marked as a cached
+    prefix (5-minute TTL). Everything before the marker, the system prompt here, is reused
+    across requests that share it byte for byte."""
+    if not cache:
+        return system
+    return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
 
 
 def structured_line(
@@ -164,7 +177,13 @@ async def _keep_reservation_if_unsettled(line: MeteredLine) -> None:
 
 
 async def stream_text(
-    client: AsyncAnthropic, *, system: str, user: str, max_tokens: int, line: MeteredLine
+    client: AsyncAnthropic,
+    *,
+    system: str,
+    user: str,
+    max_tokens: int,
+    line: MeteredLine,
+    cache_system: bool = False,
 ) -> AsyncGenerator[str, None]:
     """Stream prose, yielding text deltas only. The raw events are read (not the SDK's
     `text_stream`) so a thinking block counts as output started and the deadline applies
@@ -176,7 +195,7 @@ async def stream_text(
     deadline = time.monotonic() + settings.ai_stream_deadline_s
     manager = client.beta.messages.stream(  # type: ignore[call-overload]
         max_tokens=max_tokens,
-        system=system,
+        system=system_param(system, cache=cache_system),
         messages=[{"role": "user", "content": user}],
         timeout=stream_timeout(),
         **request_options(),

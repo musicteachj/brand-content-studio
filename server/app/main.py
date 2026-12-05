@@ -25,6 +25,7 @@ from app.routes import (
     generations,
     health,
     images,
+    metrics,
     status,
     templates,
     workspaces,
@@ -210,7 +211,7 @@ _docs = api_docs_urls(settings.environment)
 app = FastAPI(
     title="Brand Content Studio API",
     description="RAG-powered on-brand LinkedIn content generation.",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
     docs_url=_docs["docs_url"],
     redoc_url=_docs["redoc_url"],
@@ -265,6 +266,7 @@ app.add_middleware(SecurityHeadersMiddleware, csp_exempt=csp_exempt_paths(app))
 
 app.include_router(health.router, prefix="/api", tags=["health"])
 app.include_router(status.router, prefix="/api/status", tags=["status"])
+app.include_router(metrics.router, prefix="/api/metrics", tags=["metrics"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(workspaces.router, prefix="/api/workspaces", tags=["workspaces"])
 app.include_router(

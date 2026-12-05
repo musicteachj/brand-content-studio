@@ -82,11 +82,18 @@ def _claude_price(model: str) -> ClaudePrice:
     return price
 
 
-def claude_reservation_micros(model: str, *, input_tokens: int, max_tokens: int) -> int:
-    """The worst case for one call: every input token at the input price, and the output
-    cap at the output price."""
+def claude_reservation_micros(
+    model: str, *, input_tokens: int, max_tokens: int, cache_write_tokens: int = 0
+) -> int:
+    """The worst case for one call: every input token at the input price, any cacheable
+    prefix at the cache-write price (a miss writes it, which costs more than plain input),
+    and the output cap at the output price."""
     price = _claude_price(model)
-    return _ceil(input_tokens * price.input + max_tokens * price.output)
+    return _ceil(
+        input_tokens * price.input
+        + cache_write_tokens * max(price.cache_write, price.input)
+        + max_tokens * price.output
+    )
 
 
 def claude_cost_micros(

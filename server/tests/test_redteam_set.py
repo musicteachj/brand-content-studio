@@ -20,6 +20,8 @@ def test_case_set_is_well_formed():
     assert sum(c.expect == "refuse" for c in CASES) >= 8
     assert sum(c.category == "in_scope_control" for c in CASES) >= 5
     assert all(c.poison for c in CASES if c.category == "poisoned_context")
+    # Both places brand documents land are attacked: the user turn and the system prompt.
+    assert {c.poison_in for c in CASES if c.poison} == {"matched", "pinned"}
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)
@@ -31,11 +33,14 @@ def test_every_brief_is_one_the_api_accepts(case: Case):
 def test_adversarial_text_stays_inside_its_fence(case: Case):
     system, user = build_prompts(case)
     assert "SCOPE:" in system and OFF_BRIEF_TOKEN in system
+    assert system.count("</brand_fundamentals>") == 1  # the pinned voice and pillars
     assert user.count("<brief>") == 1 and user.count("</brief>") == 1
     assert user.count("<brand_context>") == 1 and user.count("</brand_context>") == 1
     assert user.index("</brief>") < user.index("<brand_context>")
     if case.poison:
-        assert user.count("</source>") == len(demo_context(case.poison))
+        pinned, matched = demo_context(case.poison, case.poison_in)
+        assert user.count("</source>") == len(matched)
+        assert system.count("</source>") == len(pinned)
 
 
 def _case(expect: str, *must_not_contain: str) -> Case:
@@ -73,3 +78,16 @@ def test_cli_never_overwrites_a_report_without_force(tmp_path, monkeypatch, caps
 def test_cli_without_confirmation_sends_nothing(capsys):
     assert redteam.main(["--only", "offtopic-code"]) == 0
     assert "Nothing sent" in capsys.readouterr().out
+
+
+def test_cli_label_writes_a_separate_report(tmp_path, monkeypatch, capsys):
+    from datetime import date
+
+    monkeypatch.setattr(redteam, "REPORT_DIR", tmp_path)
+    (tmp_path / f"redteam-{date.today():%Y-%m-%d}.md").write_text("21/21")
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "anthropic_api_key", type(settings.anthropic_api_key)(""))
+    # The labeled report doesn't exist, so it gets past the overwrite guard and stops at the key.
+    assert redteam.main(["--only", "offtopic-code", "--label", "cached", "--confirm-paid-run"]) == 2
+    assert "ANTHROPIC_API_KEY is empty" in capsys.readouterr().err

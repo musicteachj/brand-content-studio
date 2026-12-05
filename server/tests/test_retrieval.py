@@ -1,4 +1,4 @@
-"""Retrieval: workspace-scoped, top-k with scores, hybrid always-includes-voice."""
+"""Retrieval: workspace-scoped, top-k with scores, pinned voice and pillars always included."""
 import pytest
 
 from app.services import retrieval_service
@@ -35,7 +35,7 @@ async def test_retrieval_returns_topk_with_scores(ingested_store):
 
 
 @pytest.mark.asyncio
-async def test_hybrid_retrieval_always_includes_voice_and_pillars(ingested_store):
+async def test_retrieval_always_pins_voice_and_pillars(ingested_store):
     # A brief with no lexical overlap must still pull BOTH voice and pillars,
     # neither pinned kind may crowd the other out (DECISIONS #16).
     result = await retrieval_service.retrieve(
@@ -55,3 +55,14 @@ async def test_different_briefs_retrieve_different_chunks(ingested_store):
     a_semantic = {m["chunk_id"] for m in a.meta if not m["pinned"]}
     b_semantic = {m["chunk_id"] for m in b.meta if not m["pinned"]}
     assert a_semantic != b_semantic, "distinct briefs should retrieve distinct exemplars"
+
+
+@pytest.mark.asyncio
+async def test_result_splits_pinned_from_semantic_chunks(ingested_store):
+    result = await retrieval_service.retrieve(
+        ingested_store, NS_A, "hempcrete carbon", k=6, line=NullLine()
+    )
+    kinds = {c["metadata"]["asset_kind"] for c in result.pinned_chunks}
+    assert kinds <= {"voice", "pillars"} and result.pinned_chunks
+    assert result.pinned_chunks + result.semantic_chunks == result.chunks
+    assert not {c["id"] for c in result.pinned_chunks} & {c["id"] for c in result.semantic_chunks}

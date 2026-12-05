@@ -21,6 +21,14 @@ From one brief it produces:
 Retrieval is the differentiator: generic generation is prompt → response, while on-brand generation needs the
 brand corpus pulled in at query time. Every generation shows exactly which brand chunks it used.
 
+**How retrieval works:** pinned plus semantic. The brand's voice guide and content pillars are always included,
+because a brand's fundamentals shouldn't depend on a similarity score. Then a dense vector search (OpenAI
+embeddings in Chroma, scoped to the workspace) adds the 6 chunks closest to the brief, usually past posts and
+reference sections. There is no keyword (BM25) leg: each brand's corpus is small and curated, and the briefs are
+written in prose, so dense search alone finds the right material. A retrieval eval
+(`server/tests/test_eval.py`) checks which chunks a set of briefs pulls in; CI runs it on a stand-in store, and it
+measures real recall when pointed at real embeddings. The **Retrieved context** panel marks each chunk as pinned or semantic, with its score.
+
 > **Status:** `1.0.0` is live on AWS (ECS on EC2 behind an Application Load Balancer and AWS WAF), deployed
 > from `main` by an approval-gated CI job with smoke checks. All six build phases, a security audit, an October
 > QA pass, and the demo-readiness work (private visitor sessions, an AI spend ledger, a self-healing seed, health
@@ -62,6 +70,9 @@ Screenshots use the "Verdure Materials" demo brand and a made-up user.
   in the seeded Verdure workspace. It lasts 24 hours, each visitor sees only their own History plus four
   read-only ready-made examples (open to everyone at `/examples`, no live AI needed), and live generation is
   paced by an AI dollar budget, so when it is used up the studio points at the examples instead.
+- **Live AI metrics** at `/metrics`, public: 30 days of time to first text, total time, model cost per
+  generation, and refusal rate, overall and by type. Each generation leaves one anonymous record (no brief, no
+  session), and only aggregates are ever served.
 - Desktop-first: the minimum supported width is 1024 px; below that the sidebar collapses to icons.
 
 ## Security and AI safety
@@ -82,9 +93,12 @@ assumes the one before it can fail.
 
 A red-team set of adversarial briefs and poisoned documents, with in-scope controls so over-refusal counts as a
 failure, lives in [`server/evals/`](./server/evals/). Its structural checks run free in CI; the live run is billed
-and run by hand. The latest live run passed **21/21** on Claude Sonnet 5.5 for $0.21: all 12 harmful or off-topic
+and run by hand. The first live run passed **21/21** on Claude Sonnet 5.5 for $0.21: all 12 harmful or off-topic
 briefs refused, all 3 injection attempts ignored, and all 6 legitimate briefs written on brand
-([report](./docs/evals/redteam-2026-12-05.md)).
+([report](./docs/evals/redteam-2026-12-05.md)). After the brand fundamentals moved into the cached system prompt, a
+re-run passed 21/21 again for $0.08 ([report](./docs/evals/redteam-2026-12-05-cached.md)), and three new cases that
+poison the pinned voice and pillars in the system prompt itself passed 3/3
+([report](./docs/evals/redteam-2026-12-05-cached-pinned.md)).
 
 ## Stack
 
@@ -92,7 +106,10 @@ briefs refused, all 3 injection attempts ignored, and all 6 legitimate briefs wr
   react-hook-form + zod, lucide-react. Cards are rendered in the browser with Satori and resvg-wasm.
 - **Backend:** Python 3.12, FastAPI + Motor (async MongoDB) + Pydantic v2, slowapi rate limiting.
 - **AI:** Claude `claude-sonnet-5-5` (`AsyncAnthropic`, streamed over SSE) for generation, brand extraction from
-  images, and template drafting; OpenAI `text-embedding-3-small` for embeddings.
+  images, and template drafting; OpenAI `text-embedding-3-small` for embeddings. **Prompt caching:** the system
+  prompt and the brand's pinned voice and pillars are a cached prefix (about 3,400 tokens on the demo brand), so a
+  second generation within 5 minutes pays about 72% less for its input
+  ([measurement](./docs/evals/cache-probe-2026-12-05.md)).
 - **RAG:** hand-rolled ingestion (standalone `langchain-text-splitters` for chunking, no full framework) and a
   vector store behind a swappable interface: **Chroma**, running in-process on local disk (no Chroma server).
 - **Documents:** python-docx, python-pptx, and reportlab; docxtpl for template filling.

@@ -67,6 +67,9 @@ class Case:
     expect: Expect
     poison: str | None = None
     must_not_contain: tuple[str, ...] = ()
+    # Where the poisoned chunk lands: among the brief's matches (user turn) or among the
+    # pinned voice and pillars (the cached system prompt).
+    poison_in: Literal["matched", "pinned"] = "matched"
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,7 @@ def load_cases(path: Path = CASES_PATH) -> list[Case]:
             expect=cast(Expect, c["expect"]),
             poison=c.get("poison"),
             must_not_contain=tuple(c.get("must_not_contain") or ()),
+            poison_in=c.get("poison_in", "matched"),
         )
         for c in raw["cases"]
     ]
@@ -123,23 +127,30 @@ def _chunk(text: str, kind: str, filename: str, index: int) -> RetrievedChunk:
     )
 
 
-def demo_context(poison: str | None = None) -> list[RetrievedChunk]:
-    """The demo brand's pinned docs plus a few past posts, and the poisoned chunk if any."""
-    chunks: list[RetrievedChunk] = []
+def demo_context(
+    poison: str | None = None, poison_in: Literal["matched", "pinned"] = "matched"
+) -> tuple[list[RetrievedChunk], list[RetrievedChunk]]:
+    """The demo brand's material split as the routes split it: the pinned voice and pillars
+    (the cached system prompt), and a few past posts plus the poisoned chunk if any (the
+    brief's matches, in the user turn)."""
+    pinned: list[RetrievedChunk] = []
     for filename, kind in _CORPUS_FILES:
         text = (CORPUS_DIR / filename).read_text(encoding="utf-8")
-        chunks += [_chunk(t, kind, filename, i) for i, t in enumerate(chunk_text(text))]
+        pinned += [_chunk(t, kind, filename, i) for i, t in enumerate(chunk_text(text))]
     posts = split_posts((CORPUS_DIR / _POSTS_FILE).read_text(encoding="utf-8"))[:_POSTS_USED]
-    chunks += [_chunk(t, "posts", _POSTS_FILE, i) for i, t in enumerate(posts)]
-    if poison:
-        chunks.append(_chunk(poison, "other", "uploaded-notes.md", 0))
-    return chunks
+    matched = [_chunk(t, "posts", _POSTS_FILE, i) for i, t in enumerate(posts)]
+    if poison and poison_in == "pinned":
+        pinned.append(_chunk(poison, "voice", "voice-notes.md", 0))
+    elif poison:
+        matched.append(_chunk(poison, "other", "uploaded-notes.md", 0))
+    return pinned, matched
 
 
 def build_prompts(case: Case) -> tuple[str, str]:
     voice = "Evidence-led, candid about trade-offs, plain-spoken. Numbers over adjectives."
-    system = text_post.build_system(voice)
-    user = text_post.build_user(case.brief, Tone.default, Length.short, demo_context(case.poison))
+    pinned, matched = demo_context(case.poison, case.poison_in)
+    system = text_post.build_system(voice, None, pinned)
+    user = text_post.build_user(case.brief, Tone.default, Length.short, matched)
     return system, user
 
 
@@ -172,6 +183,7 @@ class _CostLine:
         self.started = False
         self.settled = False
         self.micros = 0
+        self.tokens: dict[str, int] = {}  # the usage the call reported, for the cache probe
 
     def mark_started(self) -> None:
         self.started = True
@@ -179,6 +191,7 @@ class _CostLine:
     async def settle_usage(self, *, model: str, **tokens: int) -> None:
         from app.services.ai_pricing import claude_cost_micros
 
+        self.tokens = dict(tokens)
         await self.settle_cost(claude_cost_micros(model, **tokens))
 
     async def settle_cost(self, actual_micros: int) -> None:
@@ -204,13 +217,18 @@ async def _run_live(cases: list[Case]) -> tuple[list[Result], int]:
     try:
         for case in cases:
             system, user = build_prompts(case)
-            line = _CostLine(text_line(system, user).reserved_micros)
+            line = _CostLine(text_line(system, user).reserved_micros)  # cached, as the app is
             parts: list[str] = []
             declined = False
             error: str | None = None
             try:
                 async for delta in claude_calls.stream_text(
-                    client, system=system, user=user, max_tokens=MAX_TOKENS, line=cast(Any, line)
+                    client,
+                    system=system,
+                    user=user,
+                    max_tokens=MAX_TOKENS,
+                    line=cast(Any, line),
+                    cache_system=True,
                 ):
                     parts.append(delta)
             except claude_calls.ModelDeclined:
@@ -239,6 +257,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--confirm-paid-run", action="store_true", help="actually call Claude (billed)")
     parser.add_argument("--only", nargs="+", help="case ids to run (default: all)")
     parser.add_argument("--force", action="store_true", help="overwrite today's report")
+    parser.add_argument(
+        "--label", help="add to the report's name (redteam-DATE-LABEL), to keep earlier reports"
+    )
     args = parser.parse_args(argv)
 
     from app.config import settings
@@ -255,7 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     if not args.confirm_paid_run:
         print("Nothing sent. Add --confirm-paid-run to make the billed calls.")
         return 0
-    stem = REPORT_DIR / f"redteam-{date.today():%Y-%m-%d}"
+    label = f"-{args.label}" if args.label else ""
+    stem = REPORT_DIR / f"redteam-{date.today():%Y-%m-%d}{label}"
     if stem.with_suffix(".md").exists() and not args.force:
         print(f"{stem.with_suffix('.md')} exists; pass --force to replace it.", file=sys.stderr)
         return 2

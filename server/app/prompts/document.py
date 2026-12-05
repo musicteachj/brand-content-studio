@@ -16,7 +16,17 @@ trusted header.
 from __future__ import annotations
 
 from app.models.generation import DocumentArchetype, Tone
-from app.prompts.context import SCOPE_RULE, SECURITY_RULE, brief_block, fence, format_brand_context
+from app.prompts.context import (
+    SCOPE_RULE,
+    SECURITY_RULE,
+    brief_block,
+    fence,
+    format_brand_context,
+    format_brand_fundamentals,
+)
+from app.prompts.context import (
+    study_line as _study_line,
+)
 from app.rag.vector_store import RetrievedChunk
 
 # Per-archetype structure guidance. Keeps the drafted prose shaped like the
@@ -63,10 +73,17 @@ Rules:
 _FIELDS_SYSTEM = """You structure a finished document into typed fields, returned as JSON in the required format. Use the document you are given as the source of truth: keep its wording and voice, and do not rewrite, summarize, or embellish it. Split it faithfully into a title, a short eyebrow/kicker, a one- to two-sentence lede, an ordered list of sections (each with a heading, a body paragraph, and optional short bullet points), and a brief footer line. Keep it concise: at most four sections."""
 
 
-def build_copy_system(voice_summary: str | None) -> str:
+def build_copy_system(
+    voice_summary: str | None, fundamentals: list[RetrievedChunk] | None = None
+) -> str:
+    """Same layout as `text_post.build_system`: a cached prefix ending in the pinned
+    voice and pillars."""
     system = _COPY_SYSTEM
     if voice_summary:
         system += f"\n\nBrand voice summary (authoritative):\n{voice_summary.strip()}"
+    block = format_brand_fundamentals(fundamentals or [])
+    if block:
+        system += f"\n\nBrand fundamentals (always included):\n{block}"
     return system
 
 
@@ -75,7 +92,9 @@ def _format_context(chunks: list[RetrievedChunk]) -> str:
 
 
 def build_copy_user(
-    brief: str, archetype: DocumentArchetype, tone: Tone, chunks: list[RetrievedChunk]
+    brief: str, archetype: DocumentArchetype, tone: Tone, chunks: list[RetrievedChunk],
+    *,
+    has_fundamentals: bool = True,
 ) -> str:
     parts = [
         "Write a complete, on-brand document for this brief:",
@@ -87,9 +106,7 @@ def build_copy_user(
     if tone_note:
         parts.append(tone_note)
     parts.append("")
-    parts.append(
-        "Study the brand material below (its voice, facts, and positioning) and write in that exact voice:"
-    )
+    parts.append(_study_line(has_fundamentals))
     parts.append(_format_context(chunks))
     return "\n".join(parts)
 
