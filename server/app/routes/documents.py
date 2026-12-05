@@ -14,6 +14,7 @@ NOTE: no `from __future__ import annotations` (see generate.py); slowapi's
 """
 import asyncio
 import logging
+import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
@@ -36,6 +37,7 @@ from app.services.ai_service import (
     document_copy_line,
     document_sections_line,
 )
+from app.services.generation_metrics import GenerationTracker
 from app.services.scope_guard import screen_off_brief
 from app.services.storage_service import (
     build_document_key,
@@ -82,6 +84,7 @@ async def generate_document(
     model via structured output, render the branded files, and emit their format keys.
     Retrieval, the prompts, and the ledger reservation for both calls come first, before
     the SSE response starts (see generate.py)."""
+    started = time.monotonic()
     ensure_ready_corpus(workspace)
     namespace, brand_profile, voice_summary, _ = build_brand_context(workspace)
     archetype = payload.archetype.value
@@ -202,7 +205,8 @@ async def generate_document(
         finally:
             await action.finalize()
 
-    return sse_response(produce(), context="document generation", on_close=action.finalize)
+    tracker = GenerationTracker(db=db, kind="document", action=action, started=started)
+    return sse_response(tracker.track(produce()), context="document generation", on_close=tracker.on_close)
 
 
 async def _discard_document(

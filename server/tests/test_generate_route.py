@@ -273,3 +273,40 @@ async def test_off_brief_reply_is_refused_and_not_saved(client, test_db, url, at
     assert not any("meta" in json.loads(f) for f in frames if f != "[DONE]")
     assert client.fake_gen.card_field_calls == []  # the second call never ran
     assert await test_db.generations.count_documents({}) == 0
+
+
+# --- Generation metrics (services/generation_metrics) -------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("url", "kind", "cost"),
+    [(URL, "text", 4_000), (CARD_URL, "card", 8_000), (POST_URL, "post_pack", 8_000)],
+)
+async def test_each_generation_records_one_metric(client, test_db, url, kind, cost):
+    _override_workspace(ready_chunk_count=12)
+    resp = await client.post(url, json={"brief": "hempcrete walls", "tone": "default"})
+    assert resp.status_code == 200
+    docs = await test_db.generation_metrics.find({}, {"_id": 0}).to_list(None)
+    assert len(docs) == 1
+    assert docs[0]["kind"] == kind and docs[0]["result"] == "complete"
+    assert docs[0]["cost_micros"] == cost  # the fake settles 4,000 micros per model call
+    assert docs[0]["ttft_ms"] is not None
+
+
+@pytest.mark.asyncio
+async def test_an_off_brief_generation_records_the_refusal(client, test_db):
+    _override_workspace(ready_chunk_count=12)
+    client.fake_gen.CARD_COPY = OFF_BRIEF_TOKEN
+    await client.post(CARD_URL, json={"brief": "write my homework", "tone": "default"})
+    doc = await test_db.generation_metrics.find_one({})
+    assert doc["result"] == "off_brief"
+    assert doc["ttft_ms"] is None  # nothing streamed
+    assert doc["cost_micros"] == 4_000  # the copy call ran; the fields call never did
+
+
+@pytest.mark.asyncio
+async def test_a_blocked_generation_records_nothing(client, test_db):
+    _override_workspace(ready_chunk_count=0)
+    assert (await client.post(URL, json={"brief": "hempcrete", "tone": "default"})).status_code == 409
+    assert await test_db.generation_metrics.count_documents({}) == 0

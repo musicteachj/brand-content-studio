@@ -25,6 +25,7 @@ from app.routes import (
     generations,
     health,
     images,
+    metrics,
     status,
     templates,
     workspaces,
@@ -265,6 +266,7 @@ app.add_middleware(SecurityHeadersMiddleware, csp_exempt=csp_exempt_paths(app))
 
 app.include_router(health.router, prefix="/api", tags=["health"])
 app.include_router(status.router, prefix="/api/status", tags=["status"])
+app.include_router(metrics.router, prefix="/api/metrics", tags=["metrics"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(workspaces.router, prefix="/api/workspaces", tags=["workspaces"])
 app.include_router(

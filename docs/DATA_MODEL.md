@@ -3,7 +3,7 @@
 > MongoDB collections + vector-store schema for Brand Content Studio. Follows [DECISIONS.md](./DECISIONS.md).
 > Related: [ARCHITECTURE.md](./ARCHITECTURE.md) · [PLAN.md](./PLAN.md)
 
-Database: `folio` (set by `DATABASE_NAME`; a local `.env` from before the rename may keep `brand_content`, and the test suite uses its own test database). Nine collections (`users`, `workspaces`, `assets`, `generations`, `templates`, `demo_sessions`, `ai_spend_days`, `ai_spend_calls`, `ai_spend_visitors`; the `usage` collection is gone). Most documents carry UTC `created_at` / `updated_at`. Mongo `ObjectId` is serialized to `str` on the way out (EMS pattern). **Chunk vectors live in the vector store, never in Mongo.**
+Database: `folio` (set by `DATABASE_NAME`; a local `.env` from before the rename may keep `brand_content`, and the test suite uses its own test database). Ten collections (`users`, `workspaces`, `assets`, `generations`, `templates`, `demo_sessions`, `ai_spend_days`, `ai_spend_calls`, `ai_spend_visitors`, `generation_metrics`; the `usage` collection is gone). Most documents carry UTC `created_at` / `updated_at`. Mongo `ObjectId` is serialized to `str` on the way out (EMS pattern). **Chunk vectors live in the vector store, never in Mongo.**
 
 ---
 
@@ -220,6 +220,23 @@ Three collections in integer micro-dollars (1 USD = 1,000,000). No TTL on spend;
 | `total_micros` | int | settled + open spend; a call is admitted while this is below `AI_VISITOR_BUDGET_USD` |
 
 **Indexes:** `ai_spend_calls (status, created_at)` (the sweeper and prune); `ai_spend_days month`. The cleanup job prunes closed (settled or swept) call records older than 35 days (day totals are kept) and deletes an expired session's `ai_spend_visitors` document.
+
+---
+
+## `generation_metrics`
+
+One anonymous event per streamed generation (`services/generation_metrics.py`), served only in aggregate at `GET /api/metrics` and the public `/metrics` page. Nothing about who asked or what they asked for: no brief, no session, no workspace.
+
+| Field | Type | Notes |
+|---|---|---|
+| `at` | datetime | when the generation ended (UTC) |
+| `kind` | str | `text`, `card`, `post_pack`, or `document` |
+| `result` | str | `complete`, `off_brief`, `declined`, `unavailable`, `error`, or `left` (the visitor closed the stream) |
+| `ttft_ms` | int or null | time from the route starting to the first streamed text; null when nothing streamed |
+| `total_ms` | int | time from the route starting to the end of the stream |
+| `cost_micros` | int | the generation's model cost, summed from its ledger lines (micro-dollars) |
+
+**Indexes:** a TTL index on `at` expires events after 30 days.
 
 ---
 

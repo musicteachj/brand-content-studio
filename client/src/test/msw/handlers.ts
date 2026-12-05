@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import type { AiMetrics } from "@/api/metrics";
 import type { AppStatus } from "@/api/status";
 import type { AuthUser } from "@/stores/auth";
 import { makeGeneration } from "@/test/factories";
@@ -94,6 +95,45 @@ export const EXAMPLES: ExamplesResponse = {
   items: EXAMPLE_ITEMS,
 };
 
+/** Thirty days of live generation, as `/api/metrics` returns it. */
+export const METRICS: AiMetrics = {
+  window_days: 30,
+  since: "2026-11-05T00:00:00Z",
+  generations: 42,
+  outcomes: { complete: 36, off_brief: 3, declined: 0, unavailable: 1, error: 0, left: 2 },
+  refusal_rate: 0.075,
+  time_to_first_text: { p50_ms: 1800, p90_ms: 3200 },
+  total_time: { p50_ms: 9400, p90_ms: 14100 },
+  median_cost_usd: 0.021,
+  total_cost_usd: 0.912,
+  by_type: {
+    text: {
+      generations: 14,
+      completed: 12,
+      time_to_first_text: { p50_ms: 1500, p90_ms: 2600 },
+      median_cost_usd: 0.012,
+    },
+    card: {
+      generations: 10,
+      completed: 9,
+      time_to_first_text: { p50_ms: 1700, p90_ms: 2900 },
+      median_cost_usd: 0.019,
+    },
+    post_pack: {
+      generations: 12,
+      completed: 10,
+      time_to_first_text: { p50_ms: 1900, p90_ms: 3300 },
+      median_cost_usd: 0.026,
+    },
+    document: {
+      generations: 6,
+      completed: 5,
+      time_to_first_text: { p50_ms: 2400, p90_ms: 3900 },
+      median_cost_usd: 0.041,
+    },
+  },
+};
+
 /** One handler set typed against the client's OWN types: the contract-fidelity
  *  guard the audit (TEST-02) asked for: a FastAPI response-shape drift breaks these
  *  the same way BUILD-01's BrandProfile drift would have. Flow tests override
@@ -108,6 +148,8 @@ export const handlers = [
       password_login: true,
     }),
   ),
+
+  http.get("*/api/metrics", () => HttpResponse.json<AiMetrics>(METRICS)),
 
   http.post("*/api/auth/demo-login", () =>
     HttpResponse.json({ access_token: "demo-token", token_type: "bearer", expires_in: 86400 }),

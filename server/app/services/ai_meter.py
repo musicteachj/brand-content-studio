@@ -34,6 +34,8 @@ class MeteredLine:
         self.reserved = reserved
         self.started = False
         self.settled = False
+        # What the line settled at, for the generation metrics (None until settled).
+        self.actual_micros: int | None = None
 
     def mark_started(self) -> None:
         """Call just before the request goes out: from here an unknown outcome is billed."""
@@ -43,6 +45,7 @@ class MeteredLine:
         if self.settled:
             return
         self.settled = True
+        self.actual_micros = actual_micros
         await settle(self._db, self.reserved, actual_micros=actual_micros, outcome=outcome)
 
     async def settle_usage(
