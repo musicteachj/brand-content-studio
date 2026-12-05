@@ -1,4 +1,4 @@
-"""Template models (Phase 5). Mirror server/app/models/* — no `_id`; routes
+"""Template models (Phase 5). Mirror server/app/models/*, no `_id`; routes
 serialize ObjectId → str `id` on the way out."""
 from __future__ import annotations
 

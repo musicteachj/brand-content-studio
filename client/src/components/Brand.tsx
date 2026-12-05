@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Folio wordmark. The ink "F" mark stays disciplined — accent is for actions only. */
+/** Folio wordmark. The ink "F" mark stays disciplined; accent is for actions only. */
 export function Brand({
   collapsed = false,
   className,

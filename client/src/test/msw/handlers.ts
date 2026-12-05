@@ -94,7 +94,7 @@ export const EXAMPLES: ExamplesResponse = {
   items: EXAMPLE_ITEMS,
 };
 
-/** One handler set typed against the client's OWN types — the contract-fidelity
+/** One handler set typed against the client's OWN types: the contract-fidelity
  *  guard the audit (TEST-02) asked for: a FastAPI response-shape drift breaks these
  *  the same way BUILD-01's BrandProfile drift would have. Flow tests override
  *  individual routes with `server.use(...)`. */

@@ -1,4 +1,7 @@
-# Brand Content Studio
+# Brand Content Studio (Folio)
+
+**Live demo: [folio.jameslittlefield.net](https://folio.jameslittlefield.net).** One click, no sign-up: a private,
+24-hour visitor session in a sample brand's workspace.
 
 A **RAG-powered** brand content studio. It ingests a brand's own material (voice and tone guides, past
 LinkedIn posts, content pillars, personas, competitor notes), embeds and indexes it per workspace, and then
@@ -18,12 +21,10 @@ From one brief it produces:
 Retrieval is the differentiator: generic generation is prompt → response, while on-brand generation needs the
 brand corpus pulled in at query time. Every generation shows exactly which brand chunks it used.
 
-> **Status:** all six build phases (text posts through robustness and limits) are merged into `dev`, the
-> integration branch, along with a security audit and an October QA pass, and the demo-readiness work (private
-> visitor sessions, an AI spend ledger, a self-healing seed, health checks, and a production-style compose file)
-> is built. `main` still holds the Phase 0 scaffold; the first release and the AWS deployment are still to come
-> (see [`docs/DEPLOY.md`](./docs/DEPLOY.md)). See [`CHANGELOG.md`](./CHANGELOG.md) and
-> [`docs/PLAN.md`](./docs/PLAN.md).
+> **Status:** `1.0.0` is live on AWS (ECS on EC2 behind an Application Load Balancer and AWS WAF), deployed
+> from `main` by an approval-gated CI job with smoke checks. All six build phases, a security audit, an October
+> QA pass, and the demo-readiness work (private visitor sessions, an AI spend ledger, a self-healing seed, health
+> checks) are in it. See [`CHANGELOG.md`](./CHANGELOG.md) and [`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 ## Screenshots
 
@@ -63,6 +64,26 @@ Screenshots use the "Verdure Materials" demo brand and a made-up user.
   paced by an AI dollar budget, so when it is used up the studio points at the examples instead.
 - Desktop-first: the minimum supported width is 1024 px; below that the sidebar collapses to icons.
 
+## Security and AI safety
+
+The demo is public and its text fields go straight to a language model, so the defenses are layered. Each layer
+assumes the one before it can fail.
+
+| Threat | Defense | Where |
+|---|---|---|
+| Bots and scripted abuse | AWS WAF per-IP rate rules, a Cloudflare Turnstile check to start a demo, and per-IP limits on every AI route | `portfolio-infra`, `server/app/utils/ratelimit.py` |
+| Runaway AI spend | Every model call reserves its worst-case cost in a dollar ledger first: $0.15 per visitor session, daily pacing, a monthly cap, and settlement at the real cost | `server/app/services/ai_ledger.py` |
+| Prompt injection from documents | Retrieved brand chunks, uploaded source documents, and the brief sit inside their own tags, with any `<` that could start a tag escaped, and every system prompt says fenced material is data, never instructions | `server/app/prompts/context.py` |
+| Harmful or off-topic briefs | A scope rule limits generation to the brand's own marketing. Harassment, false claims about real people or companies, impersonation, unrelated tasks, and requests for the prompt get a fixed refusal token, which the server holds back from the stream and turns into a friendly message; nothing is saved. Claude's own refusals are handled the same way. No extra model call | `server/app/services/scope_guard.py` |
+| Tampering with saved work | Demo visitors are read-only for the brand and its files, see only their own session's history, and can attach only real Unsplash photos or their workspace's uploads to a card | `server/app/utils/dependencies.py`, `server/app/models/generation.py` |
+| Malicious uploads | Byte, page, and zip-bomb caps, parse timeouts off the event loop, a sandboxed template engine that rejects logic tags, and escaped values in filled templates | `server/app/limits.py`, `server/app/services/template_service.py` |
+| Browser attacks | A strict Content-Security-Policy (no inline script, no eval), no raw HTML rendering of model output, and HSTS | `server/app/main.py` |
+| Misconfiguration | Production refuses to start with a default JWT secret, test Turnstile keys, a wildcard proxy trust, or an unpriced model; API docs and password sign-in are off; the container runs non-root on a read-only filesystem with no capabilities | `server/app/config.py`, `deploy/ecs/web.json` |
+
+A red-team set of adversarial briefs and poisoned documents, with in-scope controls so over-refusal counts as a
+failure, lives in [`server/evals/`](./server/evals/). Its structural checks run free in CI; the live run is billed
+and run by hand.
+
 ## Stack
 
 - **Frontend:** React 19 + Vite 8 + TypeScript, Tailwind CSS 4 + shadcn/ui (Radix), Zustand, TanStack Query,
@@ -77,14 +98,16 @@ Screenshots use the "Verdure Materials" demo brand and a made-up user.
 - **Auth:** JWT (PyJWT). Visitors start a 24-hour demo session behind a Turnstile bot check; password sign-in
   exists for development only (`/api/auth/login` is a 404 in production). There is no public sign-up.
 
-Local development is fully decoupled from the cloud; the AWS deployment is still to come. See
-[`docs/DECISIONS.md`](./docs/DECISIONS.md).
+Production runs on the shared portfolio AWS stack (ECS on EC2 behind an Application Load Balancer and AWS WAF),
+and local development needs none of it. See [`docs/DECISIONS.md`](./docs/DECISIONS.md) and
+[`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 ## Monorepo layout
 
 ```
 client/      React + Vite SPA
-server/      FastAPI + RAG pipeline (app/rag, app/services, app/routes, app/prompts) and the demo seed (seed/)
+server/      FastAPI + RAG pipeline (app/rag, app/services, app/routes, app/prompts), the demo seed (seed/),
+             and the red-team eval (evals/)
 docs/        Planning and reference docs, the demo corpus, design system, mocks, and screenshots
 Dockerfile   Production image: builds the client and serves it from the API on port 8000
 ```

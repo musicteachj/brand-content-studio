@@ -1,5 +1,5 @@
 """Text chunking. Standard prose uses RecursiveCharacterTextSplitter
-(800/120, the only piece of LangChain we pull in — see DECISIONS #8). The
+(800/120, the only piece of LangChain we pull in, see DECISIONS #8). The
 `posts` asset kind is split one-chunk-per-post on the `---` delimiter, because
 whole exemplar posts are the highest-value retrieval target (ARCHITECTURE §4).
 """

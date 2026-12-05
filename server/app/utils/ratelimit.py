@@ -1,6 +1,6 @@
 """Shared slowapi limiter (SEC-02).
 
-In-memory storage keyed by client IP — correct for the current single-instance
+In-memory storage keyed by client IP: correct for the current single-instance
 deploy; point the limiter at a Redis `storage_uri` when the app runs
 multi-instance. Tests disable it via `limiter.enabled = False` (conftest).
 """

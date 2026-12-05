@@ -3,7 +3,7 @@
 The brand fundamentals (voice + pillars) are *always* injected so they don't
 depend on a similarity hit (DECISIONS #16); semantic top-k then adds the most
 relevant exemplar posts/sections. Every call is scoped to one workspace's
-namespace — the only tenant boundary (ARCHITECTURE gotcha #7)."""
+namespace: the only tenant boundary (ARCHITECTURE gotcha #7)."""
 from __future__ import annotations
 
 import asyncio
@@ -66,7 +66,7 @@ async def retrieve(
 ) -> RetrievalResult:
     start = time.perf_counter()
 
-    # The pinned fetch and the semantic query are independent — overlap them so
+    # The pinned fetch and the semantic query are independent; overlap them so
     # the embedding round-trip doesn't add to time-to-first-token.
     async def _semantic() -> list[RetrievedChunk]:
         (vector,) = await embed_metered([query], line=line)
@@ -77,7 +77,7 @@ async def retrieve(
         _semantic(),
     )
 
-    # Pinned fundamentals first, in the store's order (deterministic — not set
+    # Pinned fundamentals first, in the store's order (deterministic, not set
     # iteration), then semantic hits by descending score, deduped.
     pinned_ids = {c["id"] for c in fundamentals}
     ordered: list[RetrievedChunk] = list(fundamentals)

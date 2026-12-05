@@ -22,7 +22,7 @@ const INITIAL: State = {
 };
 
 /** Drives a single streamed text-post generation: accumulates tokens, captures the
- *  terminal retrieval meta, and exposes abort — a thin composition over the shared
+ *  terminal retrieval meta, and exposes abort: a thin composition over the shared
  *  streaming state machine (ARCH-04). */
 export function useTextGeneration(workspaceId: string | null) {
   const { state, generate, stop } = useStreamedGeneration<State, TextStreamBody, Meta>(

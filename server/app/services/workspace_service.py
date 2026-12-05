@@ -32,15 +32,15 @@ _SLUG_STRIP = re.compile(r"[^a-z0-9]+")
 
 
 class WorkspaceWriteConflict(Exception):
-    """A capped/deduped ``$push`` was rejected by its atomic guard — the cap is
+    """A capped/deduped ``$push`` was rejected by its atomic guard: the cap is
     full or a uniqueness clash (``family``/``name``) lost a concurrent race. The
     data invariant is upheld regardless; the route maps this to a ``409``."""
 
 
 def _room_for_one(field: str, cap: int) -> dict:
     """Filter clause matching only when array ``field`` has room for one more
-    (current length < ``cap``). Makes the ``$push`` atomic — no read-then-write
-    window — so two concurrent adds can't both exceed the cap (ARCH-05)."""
+    (current length < ``cap``). Makes the ``$push`` atomic (no read-then-write
+    window), so two concurrent adds can't both exceed the cap (ARCH-05)."""
     return {"$expr": {"$lt": [{"$size": {"$ifNull": [f"${field}", []]}}, cap]}}
 
 
@@ -372,7 +372,7 @@ async def add_workspace_card_preset(
 async def remove_workspace_card_preset(
     db: AsyncIOMotorDatabase, workspace_id: str, owner_id: str, preset_id: str
 ) -> WorkspaceResponse | None:
-    """Pull a card preset by id (pure JSON — no stored bytes to delete)."""
+    """Pull a card preset by id (pure JSON, no stored bytes to delete)."""
     doc = await _get_owned_doc(db, workspace_id, owner_id)
     if not doc:
         return None

@@ -1,4 +1,4 @@
-"""Asset routes — upload (202 + BackgroundTask ingestion), list, get, delete.
+"""Asset routes: upload (202 + BackgroundTask ingestion), list, get, delete.
 
 Uploads are untrusted: type + size are validated, the storage key is derived
 server-side, and ingestion runs out-of-band so the request returns immediately

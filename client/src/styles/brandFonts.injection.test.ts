@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // SEC-11: the font family is a user-controlled label. The old code interpolated
 // it into a <style>@font-face string, so a crafted name could inject arbitrary
 // CSS. The fix routes through the CSSOM FontFace API, which takes the family as a
-// discrete argument and quotes it — no string concatenation into CSS.
+// discrete argument and quotes it: no string concatenation into CSS.
 
 interface Captured {
   family: string;

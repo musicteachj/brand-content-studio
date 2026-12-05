@@ -33,6 +33,7 @@ from app.services.content_extraction import (
     UnsupportedSourceError,
     extract_document_text,
 )
+from app.services.scope_guard import check_fill_values
 from app.services.storage_service import build_template_key, get_storage, safe_filename
 from app.services.upload_service import SOURCE_POLICY, TEMPLATE_POLICY, read_upload
 from app.utils.archives import UnsafeArchive
@@ -159,6 +160,7 @@ async def ai_fill_template(
         db, [template_fill_line(system, user, tool)], visitor_id=ledger_visitor_id(current_user)
     ) as action:
         result = await service.fill_template_values(system, user, tool, line=action.lines[0])
+    check_fill_values(result)
     values = template_service.clamp_values(result, placeholders)
     return TemplateAiFillResponse(values=template_service.scrub_ai_values(values))
 
@@ -213,6 +215,7 @@ async def fill_template_from_document(
         visitor_id=ledger_visitor_id(current_user),
     ) as action:
         result = await service.fill_template_values(system, user, tool, line=action.lines[0])
+    check_fill_values(result)
     values = template_service.clamp_values(result, placeholders)
     return TemplateAiFillResponse(values=template_service.scrub_ai_values(values))
 

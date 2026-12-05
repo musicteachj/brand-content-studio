@@ -58,7 +58,7 @@ describe("useCardEditor (Phase 1.5)", () => {
     expect(latest.fields?.headline).toBe("A sharper headline");
   });
 
-  it("saves via PATCH with only the changed keys — never a /generate call", async () => {
+  it("saves via PATCH with only the changed keys, never a /generate call", async () => {
     mount();
     act(() => latest.setField("headline", "Edited"));
     act(() => latest.setTemplate("quote"));

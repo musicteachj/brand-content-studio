@@ -1,4 +1,4 @@
-"""Phase 2 — document output: a branded .docx + matching PDF from one model.
+"""Phase 2: document output: a branded .docx + matching PDF from one model.
 
 The python-docx style assertions are the backbone (PLAN.md Phase 2): a built
 .docx carries the workspace's heading/body fonts and primary brand color, never
@@ -269,7 +269,7 @@ async def test_short_deck_builds_and_serves_pptx(client, test_db):
     assert resp.status_code == 200
     meta = _meta(resp.text)
     assert meta["archetype"] == "short-deck"
-    # A deck ships only .pptx — not the one-pager's docx/pdf.
+    # A deck ships only .pptx: not the one-pager's docx/pdf.
     assert set(meta["formats"]) == {"pptx"}
 
     doc = await test_db.generations.find_one({"_id": ObjectId(meta["generation_id"])})

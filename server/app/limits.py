@@ -1,4 +1,4 @@
-"""Central registry of the app's DoS / upload ceilings — every "how big, how
+"""Central registry of the app's DoS / upload ceilings: every "how big, how
 many, how long" cap that bounds work on untrusted input, in one place (audit
 ARCH-05). Enforcement stays in each consuming module; only the numbers live here,
 so "what are our limits?" is one file to read and tune, not six.

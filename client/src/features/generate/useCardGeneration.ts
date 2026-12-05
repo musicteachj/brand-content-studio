@@ -39,7 +39,7 @@ const initialStream = (templateId: CardTemplate): StreamState => ({
 
 /** Drives a single streamed card generation: streams the draft copy, captures the
  *  terminal fields/keywords (shared streaming machine), and manages image selection
- *  (shared with the post-pack hook — ARCH-04). Because image selection lives in its
+ *  (shared with the post-pack hook: ARCH-04). Because image selection lives in its
  *  own hook, a picked image survives a regenerate and re-attaches to the new id. */
 export function useCardGeneration(workspaceId: string | null) {
   const { state, setState, generate, stop, abort } = useStreamedGeneration<
@@ -77,7 +77,7 @@ export function useCardGeneration(workspaceId: string | null) {
   } = useCardImageSelection(workspaceId, state.generationId);
 
   /** Load a persisted card generation (re-opened from History) into a "done" state
-   *  so it can be customized — layout/accent/copy edits and image swaps — with NO
+   *  so it can be customized: layout/accent/copy edits and image swaps, with NO
    *  model call. Image bytes are fetched fresh for render/export. */
   const loadGeneration = useCallback(
     async (gen: Generation) => {

@@ -26,7 +26,7 @@ export function useAppearance(): void {
   }, [theme]);
 
   // Accent tint: the active workspace's primary brand color when enabled, else
-  // Folio's own magenta. Cosmetic only — never bleeds into semantic tokens.
+  // Folio's own magenta. Cosmetic only: never bleeds into semantic tokens.
   const primaryHex = workspace?.brand_profile.colors.find((c) => c.role === "primary")?.hex ?? null;
   useEffect(() => {
     applyAccentTint(brandTint ? primaryHex : null);

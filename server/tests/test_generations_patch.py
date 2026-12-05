@@ -1,4 +1,4 @@
-"""Integration: PATCH /generations/{id} — Phase 1.5 client-side customization.
+"""Integration: PATCH /generations/{id}: Phase 1.5 client-side customization.
 Inline field edits, layout (template) swap, and the per-card accent all merge
 into `output` with NO model call. Card-only guard + accent palette guard hold."""
 import asyncio
@@ -184,8 +184,7 @@ async def test_patch_post_pack_attaches_image_into_nested_card(client, test_db):
     gid = await _seed_post_pack(test_db)
     resp = await client.patch(
         _url(gid),
-        json={"image": {"source": "unsplash", "url": "http://x/i.jpg", "unsplash_id": "abc",
-                        "attribution": {"author": "Jo", "author_url": "http://x", "source_url": "http://x"}}},
+        json={"image": _unsplash_image()},
     )
     assert resp.status_code == 200
     out = resp.json()["output"]
@@ -220,8 +219,9 @@ async def test_patch_empty_payload_is_rejected(client, test_db):
     assert resp.status_code == 400
 
 
-_IMAGE = {"source": "unsplash", "url": "http://x/i.jpg", "unsplash_id": "abc",
-          "attribution": {"author": "Jo", "author_url": "http://x", "source_url": "http://x"}}
+_IMAGE = {"source": "unsplash", "url": "https://images.unsplash.com/photo-1", "unsplash_id": "abc",
+          "attribution": {"author": "Jo", "author_url": "https://unsplash.com/@jo",
+                          "source_url": "https://unsplash.com/photos/abc"}}
 
 
 @pytest.mark.asyncio
@@ -344,3 +344,104 @@ async def test_the_update_never_writes_an_example_or_another_sessions_card(test_
     )
     assert updated is not None and updated["output"]["template_id"] == "quote"
     assert (await test_db.generations.find_one({"_id": ObjectId(example)}))["output"]["template_id"] == "photo-led"
+
+
+# --- Image allowlist: a PATCHed image must be a real Unsplash photo or this workspace's upload
+
+
+def _unsplash_image(**overrides) -> dict:
+    image = {
+        "source": "unsplash",
+        "url": "https://images.unsplash.com/photo-1?w=1080",
+        "unsplash_id": "abc",
+        "attribution": {
+            "author": "Jo",
+            "author_url": "https://unsplash.com/@jo?utm_source=folio",
+            "source_url": "https://unsplash.com/photos/abc?utm_source=folio",
+        },
+    }
+    image.update(overrides)
+    return image
+
+
+def _upload_image(**overrides) -> dict:
+    image = {
+        "source": "upload",
+        "url": f"/api/workspaces/{WORKSPACE_OID}/images/file/i1/photo.png",
+        "storage_key": f"{WORKSPACE_OID}/images/i1/photo.png",
+    }
+    image.update(overrides)
+    return image
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image",
+    [
+        _unsplash_image(),
+        _unsplash_image(url="https://plus.unsplash.com/premium_photo-1"),
+        _upload_image(),
+    ],
+)
+async def test_patch_accepts_real_images(client, test_db, image):
+    gid = await _seed_card(test_db)
+    resp = await client.patch(_url(gid), json={"image": image})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["output"]["image"]["url"] == image["url"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image",
+    [
+        _unsplash_image(url="javascript:alert(1)"),
+        _unsplash_image(url="http://images.unsplash.com/photo-1"),
+        _unsplash_image(url="https://evil.example/photo.jpg"),
+        _unsplash_image(url="https://images.unsplash.com.evil.example/p"),
+        _unsplash_image(url="/api/workspaces/x/images/file/i/p.png"),
+        # Hosts Python and browsers read differently: a browser would go to evil.example.
+        _unsplash_image(url="https://evil.example\\@images.unsplash.com/photo-1"),
+        _unsplash_image(url="https://evil.example@images.unsplash.com/photo-1"),
+        _unsplash_image(url="https://images.unsplash.com\\.evil.example/photo-1"),
+        _unsplash_image(attribution={"author": "Jo", "author_url": "https://evil.example\\@unsplash.com/@jo",
+                                     "source_url": "https://unsplash.com/photos/abc"}),
+        _unsplash_image(attribution={"author": "Jo", "author_url": "javascript:alert(1)",
+                                     "source_url": "https://unsplash.com/photos/abc"}),
+        _unsplash_image(attribution={"author": "Jo", "author_url": "https://unsplash.com/@jo",
+                                     "source_url": "https://evil.example/"}),
+        _unsplash_image(attribution=None),
+        _unsplash_image(storage_key=f"{WORKSPACE_OID}/images/i1/photo.png"),
+        _upload_image(url="https://evil.example/p.png"),
+        _upload_image(url="//evil.example/api/workspaces/p.png"),
+        {"source": "somewhere", "url": "https://images.unsplash.com/photo-1"},
+    ],
+)
+async def test_patch_rejects_unsafe_image_fields(client, test_db, image):
+    gid = await _seed_card(test_db)
+    resp = await client.patch(_url(gid), json={"image": image})
+    assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image",
+    [
+        _upload_image(url="/api/workspaces/other/images/file/i1/photo.png"),
+        _upload_image(storage_key="other/images/i1/photo.png"),
+        _upload_image(storage_key=f"{WORKSPACE_OID}/templates/t1/a.docx"),
+        _upload_image(storage_key=None),
+        _upload_image(url=f"/api/workspaces/{WORKSPACE_OID}/images/file/../../../../api/auth/me"),
+        _upload_image(url=f"/api/workspaces/{WORKSPACE_OID}/images/file/%2e%2e/%2e%2e/x"),
+        _upload_image(url=f"/api/workspaces/{WORKSPACE_OID}/images/file/./i1/photo.png"),
+        _upload_image(storage_key=f"{WORKSPACE_OID}/images/../../other/images/i1/photo.png"),
+        _upload_image(storage_key=f"{WORKSPACE_OID}/images/%2e%2e/x.png"),
+        # Shows image A while its key protects image B from deletion.
+        _upload_image(storage_key=f"{WORKSPACE_OID}/images/i2/other.png"),
+    ],
+)
+async def test_patch_rejects_an_upload_from_another_workspace(client, test_db, image):
+    gid = await _seed_card(test_db)
+    resp = await client.patch(_url(gid), json={"image": image})
+    assert resp.status_code == 422
+    doc = await test_db.generations.find_one({"_id": ObjectId(gid)})
+    assert doc["output"]["image"] is None

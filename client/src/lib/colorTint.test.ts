@@ -6,7 +6,7 @@ const token = (name: string) => document.documentElement.style.getPropertyValue(
 
 afterEach(() => applyAccentTint(null));
 
-describe("applyAccentTint — accent foreground by luminance (A11Y-02)", () => {
+describe("applyAccentTint: accent foreground by luminance (A11Y-02)", () => {
   // The regression: a bright accent whose HSL lightness is <=60 but which needs
   // DARK text, not white. Pure yellow is the canonical trap (white = 1.07:1).
   it.each([
@@ -22,7 +22,7 @@ describe("applyAccentTint — accent foreground by luminance (A11Y-02)", () => {
   });
 
   it("clamps the focus ring's lightness so a pale accent stays visible", () => {
-    applyAccentTint("#F4F1E9"); // cream — would be an invisible ring unclamped
+    applyAccentTint("#F4F1E9"); // cream: would be an invisible ring unclamped
     const l = Number(token("--ring").split(" ")[2].replace("%", ""));
     expect(l).toBeLessThanOrEqual(55);
   });

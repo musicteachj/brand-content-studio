@@ -5,7 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { initTheme } from "@/lib/theme";
 import { queryClient } from "@/lib/queryClient";
-// Self-hosted app-chrome fonts (STYLE-02) — replaces the Google Fonts @import,
+// Self-hosted app-chrome fonts (STYLE-02): replaces the Google Fonts @import,
 // so the faces bundle as same-origin assets (no third-party request, no extra
 // round-trips). Weights mirror what the old @import loaded. The per-brand card
 // fonts are a separate mechanism (see styles/brandFonts.ts) and are unaffected.

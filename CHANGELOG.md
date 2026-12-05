@@ -23,6 +23,42 @@ public deploy, and their notes stay under it below, newest first.
 
 ## [Unreleased]
 
+### Fixed
+
+- Filling a .docx template no longer loses text after an ampersand ("R&D and Q&A" came out as "R and Q"), and a
+  value can no longer carry raw Word XML into the document: docxtpl now escapes values (`autoescape=True`).
+
+### Security
+
+- **Scope guard.** The generation and template-fill prompts limit the model to the brand's own marketing
+  content. A brief asking for something else (unrelated tasks, harassment, false or disparaging claims about real
+  people or companies, impersonation, harmful content, or the prompt itself) gets a fixed refusal token, which
+  `services/scope_guard.py` holds back from the stream and turns into friendly copy (`code: "off_brief"`).
+  Nothing is saved, and there is no extra model call.
+- **Fencing.** The brief and an uploaded "fill from document" source sit inside `<brief>` and
+  `<source_document>`, like the retrieved chunks. Only a `<` that could start a tag is escaped now, in the chunks
+  too: escaping every `&`, `<`, and `>` invited the model to copy entities such as `&amp;` into its output, and the template-fill prompt gained the SECURITY
+  rule the other prompts had. The SECURITY and SCOPE rules now live once, in `prompts/context.py`.
+- **Card images.** A PATCHed card image must be an https Unsplash photo with https Unsplash attribution links, or
+  one of the workspace's own uploads (its storage key and URL are checked against the workspace, with no
+  `..`, `.`, or percent-encoded segments). URLs whose host browsers and Python would read differently (a
+  backslash, or a `user@` before the host) are refused.
+
+### Added
+
+- A red-team eval (`server/evals/`): adversarial briefs, poisoned documents, and in-scope controls, so
+  over-refusal counts as a failure. CI checks the set and its fencing for free; the live run is billed and opt-in
+  (`python -m evals.redteam --confirm-paid-run`) and writes a report to `docs/evals/`.
+
+### Changed
+
+- The prompts ask the model for no em dashes or en dashes in posts, cards, documents, and template values, and
+  the server, client, and build files no longer use them. The demo brand corpus (whose embeddings are stored) and
+  the older docs are unchanged.
+- The status page's room threshold for live AI is now 21,500 input tokens (123,000 micros on Sonnet 5.5), since the
+  longer system prompts raised the largest reservation to 122,010. Its test now tries briefs of tag-like `<a`
+  pairs (escaped into entities) as well as one of 4-byte characters.
+
 ### Security: react-router 7.18.7, and three dev-tool advisories
 
 Two new advisories against `react-router` 7.0.0 to 7.18.4 (GHSA-2rq8-3rm6-2w8f, high: unbounded route-manifest path expansion during SSR; GHSA-qhgm-jj2j-75wj, high: prototype pollution in the vendored turbo-stream deserializer) failed the CI `audit` job on `dev` and every branch from it. `react-router-dom` moves to 7.18.7 (with `react-router` 7.18.7 and its `set-cookie-parser` 2.7.3), and the `package.json` floor rises to `^7.18.7`. Both advisories target server rendering and framework-mode data loading; Folio is a browser-only SPA that uses neither, so the shipped app never ran the affected code, but the gate stays strict. Gate: vitest 274, eslint, build, `npm audit --omit=dev` clean for the client and the root.

@@ -87,7 +87,7 @@ describe("usePostPackGeneration", () => {
     expect(patch).not.toHaveBeenCalled(); // image already attached → no re-PATCH
   });
 
-  it("selecting an image PATCHes the generation — never a /generate call", async () => {
+  it("selecting an image PATCHes the generation, never a /generate call", async () => {
     mount();
     await act(async () => {
       await latest.loadGeneration({

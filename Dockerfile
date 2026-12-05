@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc \
 
 COPY server/ ./
 # Vite's outDir is relative to stage 1's WORKDIR, so the build lands in
-# /app/client/dist — not /app/dist.
+# /app/client/dist, not /app/dist.
 COPY --from=frontend-builder /app/client/dist ./dist
 
 # Run unprivileged as uid 10001. Only the two data directories belong to that uid; the

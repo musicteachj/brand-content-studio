@@ -150,7 +150,7 @@ async def test_service_add_remove_roundtrip(test_db, monkeypatch):
 
 
 # --- ARCH-05: the cap/dedupe invariant lives in the service write ------------
-# These call the service directly (bypassing the route pre-check) — the "no other
+# These call the service directly (bypassing the route pre-check): the "no other
 # caller can honor it" path the audit flagged.
 
 def _preset(name: str) -> CardPreset:
@@ -187,7 +187,7 @@ async def test_service_dedupes_name_atomically(test_db, monkeypatch):
 @pytest.mark.asyncio
 async def test_concurrent_adds_cannot_exceed_cap(test_db, monkeypatch):
     """Fire cap+5 distinct adds at once; the atomic $push guard lets exactly the
-    cap through and rejects the rest — the TOCTOU is closed (ARCH-05)."""
+    cap through and rejects the rest; the TOCTOU is closed (ARCH-05)."""
     monkeypatch.setattr(settings, "database_name", TEST_DB_NAME)
     await test_db.workspaces.delete_many({})
     await _seed(test_db)

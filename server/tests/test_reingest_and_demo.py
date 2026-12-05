@@ -1,4 +1,4 @@
-"""Phase 6 PR-B — reingest resets an errored asset (demo-blocked); the card-image
+"""Phase 6 PR-B: reingest resets an errored asset (demo-blocked); the card-image
 upload is demo-blocked, reconciling server with the UI."""
 import pytest
 import pytest_asyncio

@@ -24,7 +24,7 @@ async function ensureResvg(): Promise<void> {
       const wasmUrl = (await import("@resvg/resvg-wasm/index_bg.wasm?url")).default;
       await initWasm(fetch(wasmUrl));
     })();
-    // Don't memoize a rejected init — a transient wasm-load failure must not
+    // Don't memoize a rejected init: a transient wasm-load failure must not
     // permanently break every later export. Clear the cache on failure so the
     // next call retries.
     attempt.catch(() => {
@@ -67,7 +67,7 @@ export function cardPngName(headline: string): string {
   return `${slug || "card"}-1080x1350.png`;
 }
 
-/** Re-export a persisted card to PNG from its stored `output` — no model call
+/** Re-export a persisted card to PNG from its stored `output` with no model call
  *  (Phase 1.5 re-export, pulled forward into History). Fetches the image bytes
  *  fresh (Unsplash URL or our auth-gated upload URL), re-renders via Satori, and
  *  downloads. */

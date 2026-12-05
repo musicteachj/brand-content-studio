@@ -5,7 +5,7 @@ import { buildCardElement, cleanGlyphs } from "./cardElement";
 import type { CardFields } from "@/types";
 import { makeBrandProfile } from "@/test/factories";
 
-// Verdure-like workspace brand — serif/forest, NOT Folio's Jakarta/magenta.
+// Verdure-like workspace brand: serif/forest, NOT Folio's Jakarta/magenta.
 const BRAND = makeBrandProfile({
   colors: [
     { name: "Forest", hex: "#1C3A2E", role: "primary" },
@@ -94,7 +94,9 @@ describe("card archetypes", () => {
     expect(cleanGlyphs("See how we work upstream →")).toBe("See how we work upstream");
     expect(cleanGlyphs("Read more ➝ now ✨")).toBe("Read more now");
     // General punctuation (em dash, curly quotes, ellipsis) is preserved.
-    expect(cleanGlyphs("change orders — can’t undo…")).toBe("change orders — can’t undo…");
+    expect(cleanGlyphs("change orders \u2014 can’t undo…")).toBe(
+      "change orders \u2014 can’t undo…",
+    );
   });
 
   it("the card never renders an arrow glyph in the CTA", () => {

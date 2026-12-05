@@ -1,7 +1,7 @@
-// Workspace brand fonts for the card — loaded as font BUFFERS for Satori
+// Workspace brand fonts for the card, loaded as font BUFFERS for Satori
 // (ARCHITECTURE gotcha #2) and injected as @font-face for the live DOM preview.
 // Both reference the SAME fontsource TTF binaries, so the DOM preview and the
-// Satori export use byte-identical glyphs — preview == export by construction.
+// Satori export use byte-identical glyphs: preview == export by construction.
 //
 // App chrome (Plus Jakarta Sans / DM Mono) is never used here: the card is the
 // workspace's artifact, not Folio's UI (DESIGN §7).
@@ -158,7 +158,7 @@ async function loadBuffer(family: string, weight: number): Promise<FontLoad> {
 }
 
 // ---------------------------------------------------------------------------
-// Uploaded brand fonts (.ttf) — a source-aware path layered over the CDN one.
+// Uploaded brand fonts (.ttf): a source-aware path layered over the CDN one.
 // The user-given family name is the handle everywhere; an uploaded family's
 // bytes come from its own (same-origin, auth-gated) url instead of the CDN.
 // ---------------------------------------------------------------------------
@@ -260,7 +260,7 @@ function addFontFace(
 ): void {
   // Register via the CSSOM FontFace API rather than interpolating `family`/`src`
   // into a <style> string. The constructor treats `family` as data (quoting it
-  // internally), so a crafted family name — `"`, `}`, `</style>` — cannot break
+  // internally), so a crafted family name (`"`, `}`, `</style>`) cannot break
   // out of the declaration. `source` is either the raw uploaded font bytes
   // (auth-gated) or an app-controlled CDN URL.
   if (typeof FontFace === "undefined") return; // non-browser env (SSR / jsdom)
@@ -285,7 +285,7 @@ function addFontFace(
       }
     });
   } catch {
-    injected.delete(key); // invalid descriptor — drop the key so a later call retries
+    injected.delete(key); // invalid descriptor: drop the key so a later call retries
   }
 }
 
@@ -349,7 +349,7 @@ export function injectBrandFontFaces(fonts: BrandFonts, uploaded: UploadedFont[]
 }
 
 /** Inject a single 400-weight @font-face for `family` so a Settings preview can
- *  render it — the same TTF the card uses (uploaded bytes or the CDN). */
+ *  render it: the same TTF the card uses (uploaded bytes or the CDN). */
 export function injectFontFace(family: string, uploaded: UploadedFont[] = []): void {
   if (typeof document === "undefined" || !family.trim()) return;
   injectFamily(family, 400, uploaded);

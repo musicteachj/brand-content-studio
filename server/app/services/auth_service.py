@@ -9,7 +9,7 @@ from app.utils.security import get_password_hash, verify_password
 
 # Verified against when the email doesn't exist, so the unknown-user path pays the
 # same bcrypt cost as a real check. Without it, Python short-circuits and an
-# unknown email returns in ~0ms while a known one takes ~230ms — an enumeration
+# unknown email returns in ~0ms while a known one takes ~230ms, an enumeration
 # oracle. Random, so it can never match a submitted password.
 _DECOY_HASH = get_password_hash(secrets.token_urlsafe(32))
 

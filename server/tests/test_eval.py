@@ -1,4 +1,4 @@
-"""RAG eval harness — a small brief→expected-chunk fixture set gives retrieval
+"""RAG eval harness: a small brief→expected-chunk fixture set gives retrieval
 quality a *number* we can tune chunking / k / weighting against, instead of a
 vibe (PLAN Phase 1a). With the lexical fake store this exercises the harness
 mechanism; against real embeddings the same fixtures measure semantic recall.

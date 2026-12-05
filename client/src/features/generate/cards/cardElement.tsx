@@ -2,7 +2,7 @@
    exports the card-element builder + colour/size helpers alongside the archetypes;
    it is consumed as a library, not HMR-mounted as a route component. */
 // The three card archetypes (PhotoLed · Statement · Quote), authored in Satori's
-// flexbox/CSS subset using ONLY workspace fonts + colors (never Folio chrome —
+// flexbox/CSS subset using ONLY workspace fonts + colors (never Folio chrome,
 // DESIGN §7). `buildCardElement` returns ONE React element that is rendered three
 // ways: the live DOM typing preview, the locked Satori preview, and the PNG
 // export. Because all three consume the same element + the same fonts, the
@@ -46,7 +46,7 @@ export function cardColors(brand: BrandProfile, accentOverride?: string | null):
   return { ink, paper, accent };
 }
 
-/** When present (DOM edit mode only — never Satori/export), the card's text
+/** When present (DOM edit mode only, never Satori/export), the card's text
  *  fields render as in-place contentEditable nodes wired to `onEdit`. */
 export interface CardEditHandlers {
   onEdit: (key: keyof CardFields, value: string) => void;
@@ -90,9 +90,9 @@ function headlineSize(template: CardTemplate, text: string): number {
 }
 
 // The brand web fonts are loaded as the "latin" subset, which has no arrows,
-// emoji, or symbol glyphs — Satori renders those as a missing-glyph box (tofu).
+// emoji, or symbol glyphs: Satori renders those as a missing-glyph box (tofu).
 // The model occasionally puts a "→" in a CTA, so strip those ranges at render time
-// (General Punctuation — em/en dashes, curly quotes, ellipsis — is kept).
+// (General Punctuation, such as em/en dashes, curly quotes, and the ellipsis, is kept).
 const UNRENDERABLE = /[\u{2190}-\u{21FF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F000}-\u{1FAFF}]/gu;
 
 export function cleanGlyphs(text: string): string {
@@ -189,7 +189,7 @@ function eyebrowStyle(color: string, body: string): CSSProperties {
 }
 
 function attributionEl(attribution: ImageAttribution, color: string, body: string): ReactElement {
-  // Baked onto the card — Unsplash license requires visible credit (gotcha #4).
+  // Baked onto the card: Unsplash license requires visible credit (gotcha #4).
   return (
     <div
       style={{

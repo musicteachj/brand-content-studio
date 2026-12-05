@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { IngestionStatus } from "@/types";
 
-// Color is never the sole signal — each status pairs an icon + label (DESIGN §6).
+// Color is never the sole signal: each status pairs an icon + label (DESIGN §6).
 const CONFIG: Record<
   IngestionStatus,
   { label: string; icon: typeof CheckCircle2; className: string; spin?: boolean }

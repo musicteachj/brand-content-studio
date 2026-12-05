@@ -131,7 +131,7 @@ export function useCardImageSelection(workspaceId: string | null, generationId: 
       });
   }, [state.image, workspaceId, generationId, patchImage]);
 
-  /** Seed an already-persisted image (History re-open) WITHOUT re-PATCHing it —
+  /** Seed an already-persisted image (History re-open) WITHOUT re-PATCHing it,
    *  only a *new* selection should PATCH. `genId` is passed explicitly because the
    *  caller sets it in the same render, before this hook re-reads `generationId`. */
   const hydrate = useCallback(async (genId: string, image: CardImage | null) => {

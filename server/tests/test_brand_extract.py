@@ -220,7 +220,7 @@ async def test_extract_returns_proposal_without_mutating(client, test_db):
     assert body["colors"][0]["hex"] == "#1C3A2E"
     assert body["voice_summary"] == "Calm, precise."
     assert body["fonts"]["heading"] == "Fraunces"
-    # Nothing persisted — the workspace's stored brand_profile is untouched.
+    # Nothing persisted: the workspace's stored brand_profile is untouched.
     doc = await test_db.workspaces.find_one({"_id": WORKSPACE_OID})
     assert doc["brand_profile"]["colors"] == [{"name": "Old", "hex": "#000000", "role": "primary"}]
 

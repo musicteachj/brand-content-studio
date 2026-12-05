@@ -6,9 +6,10 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 _HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -41,7 +42,7 @@ class Length(str, Enum):
 
 class CardTemplate(str, Enum):
     """The three card archetypes (DESIGN §4 template picker). The user picks one
-    explicitly — there is no auto-select."""
+    explicitly: there is no auto-select."""
 
     photo_led = "photo-led"
     statement = "statement"
@@ -76,7 +77,7 @@ class DocumentGenerateRequest(BaseModel):
 
 
 class PostPackGenerateRequest(BaseModel):
-    """Phase 3 — the "LinkedIn Post" objective: one brief yields the post caption
+    """Phase 3, the "LinkedIn Post" objective: one brief yields the post caption
     AND a matching photo-led card, built together from one retrieval."""
 
     brief: str = Field(min_length=3, max_length=2000)
@@ -92,7 +93,7 @@ class TextOutput(BaseModel):
 
 class CardFields(BaseModel):
     """The structured card copy, obtained via structured output (not parsed from
-    the stream — ARCHITECTURE gotcha #8)."""
+    the stream: ARCHITECTURE gotcha #8)."""
 
     eyebrow: str = ""
     headline: str = ""
@@ -101,21 +102,90 @@ class CardFields(BaseModel):
     hashtag: str = ""
 
 
+# Where a card image may point. An Unsplash photo is shown from Unsplash's image CDNs (the
+# same hosts the CSP's img-src allows); an upload is an app-relative, auth-gated path. The
+# client and the CSP already refuse anything else; this keeps a stored card from holding a
+# `javascript:` or third-party tracking URL in the first place.
+UNSPLASH_IMAGE_HOSTS = frozenset({"images.unsplash.com", "plus.unsplash.com"})
+UNSPLASH_LINK_HOST = "unsplash.com"
+UPLOAD_URL_PREFIX = "/api/workspaces/"
+
+
+def _is_https_on(url: str, hosts: frozenset[str]) -> bool:
+    """https on one of `hosts`, read the same way a browser would: a backslash or a
+    `user@` before the host makes Python and browsers disagree on the host, so both are
+    refused. (An `@` in the path, as in an Unsplash profile link, is fine.)"""
+    if "\\" in url:
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "https"
+        and parts.username is None
+        and parts.password is None
+        and parts.hostname in hosts
+    )
+
+
+def is_plain_path(path: str) -> bool:
+    """No `.` or `..` segments, no percent-encoding, no backslashes, no empty segments: a
+    path that means exactly what its prefix says, so a prefix check on it can be trusted."""
+    if "%" in path or "\\" in path:
+        return False
+    return all(seg not in ("", ".", "..") for seg in path.strip("/").split("/"))
+
+
+def _is_app_path(url: str) -> bool:
+    """An app-relative path under the upload prefix: no scheme, no host, and plain."""
+    parts = urlsplit(url)
+    return (
+        not parts.scheme
+        and not parts.netloc
+        and url.startswith(UPLOAD_URL_PREFIX)
+        and is_plain_path(url)
+    )
+
+
 class ImageAttribution(BaseModel):
-    """Required when an image's source is Unsplash — rendered on the card AND in
+    """Required when an image's source is Unsplash: rendered on the card AND in
     the picker (license requirement, ARCHITECTURE gotcha #4)."""
 
     author: str
     author_url: str
     source_url: str
 
+    @field_validator("author_url", "source_url")
+    @classmethod
+    def _unsplash_link(cls, v: str) -> str:
+        if not _is_https_on(v, frozenset({UNSPLASH_LINK_HOST})):
+            raise ValueError("attribution links must be https://unsplash.com links")
+        return v
+
 
 class CardImage(BaseModel):
-    source: str  # "unsplash" | "upload"
+    source: Literal["unsplash", "upload"]
     url: str | None = None
     storage_key: str | None = None
     unsplash_id: str | None = None
     attribution: ImageAttribution | None = None  # required when source == "unsplash"
+
+    @model_validator(mode="after")
+    def _url_matches_source(self) -> CardImage:
+        # An upload's storage key and URL must also be this workspace's; the PATCH route
+        # checks that, since it has the workspace.
+        if self.source == "unsplash":
+            if not self.url or not _is_https_on(self.url, UNSPLASH_IMAGE_HOSTS):
+                raise ValueError("an Unsplash image must be an https Unsplash CDN URL")
+            if self.attribution is None:
+                raise ValueError("an Unsplash image needs its attribution")
+            if self.storage_key is not None:
+                # A key would keep some upload from being deleted while the card shows a photo.
+                raise ValueError("an Unsplash image has no storage key")
+        elif not self.url or not _is_app_path(self.url):
+            raise ValueError("an uploaded image must use its app URL")
+        return self
 
 
 class CardOutput(BaseModel):
@@ -132,7 +202,7 @@ class CardOutput(BaseModel):
 class PostPackOutput(BaseModel):
     """Persisted `output` when `type == "post_pack"`: the LinkedIn caption (same
     shape as `TextOutput`) plus the matching card (same shape as `CardOutput`).
-    The card's image is attached later via PATCH — which targets `output.card`
+    The card's image is attached later via PATCH, which targets `output.card`
     for a post_pack (the card is nested), not the top-level output."""
 
     post_text: str = ""
@@ -142,7 +212,7 @@ class PostPackOutput(BaseModel):
 
 
 class DocumentSection(BaseModel):
-    """One section of a document — a heading, a prose body, and optional bullets.
+    """One section of a document: a heading, a prose body, and optional bullets.
     Bounded in length/count when shaped server-side so a runaway model response
     can't balloon the built file (ARCHITECTURE gotcha #9)."""
 
@@ -154,7 +224,7 @@ class DocumentSection(BaseModel):
 class DocumentModel(BaseModel):
     """The single structured source of truth a document is rendered from. The
     same model drives the .docx and the PDF (and, in slice 2b, the .pptx), so the
-    formats match by construction — there is no docx→PDF conversion."""
+    formats match by construction: there is no docx→PDF conversion."""
 
     archetype: DocumentArchetype = DocumentArchetype.one_pager
     title: str = ""
